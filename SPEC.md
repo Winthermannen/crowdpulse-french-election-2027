@@ -59,7 +59,8 @@ The email goes through Resend rather than SMTP: it needs one API key and no mail
 | `src/scoring/` | Multi-class Brier Score |
 | `src/pipeline.py` | One day's run, from odds and news to the alert: [Daily run](#daily-run) |
 | `src/scoreboard.py` | Rewrites the README's [scoreboard](#scoreboard) from the ledger |
-| `.github/workflows/daily_pulse.yml` | Daily cron: runs the two above and commits the ledger and README: [Automation](#automation) |
+| `src/dashboard.py` | Builds the static [dashboard](#dashboard) page from the ledger |
+| `.github/workflows/daily_pulse.yml` | Daily cron: runs the pipeline, scoreboard and dashboard, commits the ledger and README, and publishes the page: [Automation](#automation) |
 
 Daily flow:
 
@@ -109,9 +110,23 @@ There is no Brier Score before the election resolves, and the scoreboard says so
 
 A gap measures disagreement, not who is right, so the scoreboard names no leader between crowd and jury.
 
+## Dashboard
+
+`python -m dashboard` writes `site/index.html`, one static page with inline SVG charts, no script and no network request. It reads only the ledger, SPEC.md and the fetcher's feed list, and writes nothing else, so running it again changes nothing. `site/` is not committed: the workflow builds it and publishes it with GitHub Pages, at `https://winthermannen.github.io/crowdpulse-french-election-2027/`. It is laid out for a desktop screen. With no recorded day it says so and draws no chart; with one day it draws points without lines.
+
+It shows:
+
+- **Per candidate**, `Other` included, the crowd's probability over time next to the jury's average, on a date scale;
+- **The gap** (`ai_avg - crowd_prob`, in percentage points) over time for every candidate, with the [alert line](#divergence-alert) marked at +3 and -3 points, and the mean absolute gap over all recorded days;
+- **Every recorded day**, latest first, in a table with the crowd, each juror's own answer, the jury's average and the gap, the crowd's favourite first;
+- **A note** that there is no winner and no Brier Score before the election, and that the page names no leader between crowd and jury, as the [scoreboard](#scoreboard) does;
+- **The news sources**, each with its name, a link to its site and to its feed, what it covers, language and lean, and under each recorded day the sources that fed it, read from that day's `news_summary`. A `news_summary` the page cannot read is shown as recorded.
+
+**One list of sources.** The feed list in `src/fetchers/news.py` decides which sources exist. The names, topics, languages and leans are read from the [Sources](#sources) table in this file, never copied into the code, and a test fails if the two disagree. So the page lists the sources configured now. The ledger holds only source ids, so a source used on an earlier day and since removed (franceinfo, France 24 and RFI) shows there as "no longer configured", without a name or link, and the page says so.
+
 ## Automation
 
-`.github/workflows/daily_pulse.yml` does the daily run at 06:17 UTC, updates the scoreboard, and commits `data/predictions.csv` and `README.md` to the branch it ran on, unless nothing changed. It can also be started by hand from the Actions tab. Its syntax and action versions were verified on 2026-12-26 against GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) and the [checkout](https://github.com/actions/checkout) and [setup-python](https://github.com/actions/setup-python) releases, and the file passes [actionlint](https://github.com/rhysd/actionlint) 1.7.12. It has not run on GitHub yet.
+`.github/workflows/daily_pulse.yml` does the daily run at 06:17 UTC, updates the scoreboard, builds the [dashboard](#dashboard), and commits `data/predictions.csv` and `README.md` to the branch it ran on, unless nothing changed. A second job then publishes the dashboard with GitHub Pages. It can also be started by hand from the Actions tab. Its syntax and action versions were verified on 2026-12-26 against GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), the [checkout](https://github.com/actions/checkout), [setup-python](https://github.com/actions/setup-python), [upload-pages-artifact](https://github.com/actions/upload-pages-artifact) (v5.0.1) and [deploy-pages](https://github.com/actions/deploy-pages) (v5.0.1) releases and READMEs, and the file passes [actionlint](https://github.com/rhysd/actionlint) 1.7.12. It has not run on GitHub yet.
 
 **To set in the repository**, under Settings > Secrets and variables > Actions:
 
@@ -119,11 +134,13 @@ A gap measures disagreement, not who is right, so the scoreboard names no leader
 | --- | --- | --- |
 | Secret | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | From the first run. Without them every run fails and records nothing |
 | Secret | `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | Once emails are to be sent |
+| Setting | Pages source | Once, under Settings > Pages: set the source to "GitHub Actions". Without it the deploy job fails and the page is not published |
 | Variable | `DRY_RUN` | Set it to `false` to let the scheduled runs send emails. Without it they only log them |
 
 - **Manual runs** ignore the variable and follow their own `dry_run` choice, which is `true` unless changed.
 - **A dry run is a real run** apart from the email: it asks the jurors, which costs money, and commits the snapshot. The schedule starts as soon as the file is on the default branch.
-- **Permissions**: the workflow's token has `contents: write` and nothing else. A branch rule that blocks direct pushes would block the daily commit.
+- **Permissions**: the workflow grants none by default. The `pulse` job has `contents: write` and nothing else, and the `deploy` job `pages: write` and `id-token: write`, which Pages needs to check where a deployment comes from. A branch rule that blocks direct pushes would block the daily commit.
+- **Pages**: the `pulse` job uploads `site/` as the Pages artifact, and `deploy` publishes it to the `github-pages` environment. It publishes after a failed alert too, because the snapshot is recorded then, but not when the dashboard did not build. The repository must be public, or on a plan that has Pages for private repositories.
 - **Overlap**: a second run waits for the first. It checks out the branch as it is by then, so it finds the date recorded. Only one run can wait: a third one cancels the one that is waiting.
 - **After a failure** the scoreboard and commit steps still run, so a snapshot whose alert failed is kept. The run is still marked as failed.
 - **If the commit itself fails**, that day's snapshot is lost although its email may have gone out. A repeated run then records new forecasts, and Resend refuses their email if they differ from the first.
