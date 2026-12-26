@@ -14,8 +14,8 @@ on:
         options: ["true", "false"]
         default: "true"
 
-permissions:
-  contents: write
+# Each job gets only what it needs: the token has no permission unless a job names it.
+permissions: {}
 
 # A second run waits for the first one instead of cancelling it.
 concurrency:
@@ -25,6 +25,11 @@ concurrency:
 jobs:
   pulse:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      # Empty when no page was uploaded, so that nothing is deployed.
+      page: ${{ steps.upload.outputs.artifact_id }}
     timeout-minutes: 45 # a juror that uses all its attempts takes about 31
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,6 +72,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m scoreboard
 
+      # Built from the ledger alone, like the scoreboard. It is deployed, not committed.
+      - name: Build the dashboard
+        id: dashboard
+        if: ${{ !cancelled() }}
+        run: python -m dashboard
+
       - name: Commit what changed
         if: ${{ !cancelled() }}
         run: |
@@ -80,3 +91,27 @@ jobs:
           git commit -m "data: record the daily snapshot and update the scoreboard"
           git pull --rebase
           git push
+
+      - name: Upload the dashboard
+        id: upload
+        if: ${{ !cancelled() && steps.dashboard.outcome == 'success' }}
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  # Publishes the dashboard even when the alert failed, because the snapshot is recorded then.
+  deploy:
+    needs: pulse
+    if: ${{ !cancelled() && needs.pulse.outputs.page != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to verify that the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
