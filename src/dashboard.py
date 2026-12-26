@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from fetchers.news import FEEDS, Feed
 from mcp_server.divergence import THRESHOLD
+from scoreboard import mean_gap, points
 from mcp_server.ledger import LEDGER, LedgerError, Snapshot, read_snapshots
 
 ROOT = Path(__file__).parents[1]
@@ -54,10 +55,6 @@ polyline { fill: none; stroke-width: 2; } .axis { stroke: #d0d7de; fill: none; }
 .alert-line { stroke: #cf222e; stroke-dasharray: 5 4; fill: none; }
 .key { display: inline-block; width: 0.9em; height: 0.9em; margin: 0 0.3em 0 1em; }
 """
-PALETTE = (
-    "#0969da", "#bc4c00", "#1a7f37", "#8250df", "#cf222e", "#0a7f8c",
-    "#9a6700", "#bf3989", "#57606a", "#116329", "#6639ba",
-)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -164,14 +161,14 @@ def _gaps(days: list[Snapshot], names: list[str]) -> str:
         return head + "<p>Nothing to draw yet.</p>"
     line = THRESHOLD * 100
     series = [
-        (f"gap{i}", [(day.date, _forecast(day, name).diff * 100) for day in days])
-        for i, name in enumerate(names)
+        (name, [(day.date, _forecast(day, name).diff * 100) for day in days])
+        for name in names
     ]
-    reach = ceil(max(line + 1, max(abs(value) for _, points in series for _, value in points)))
+    reach = ceil(max(line + 1, max(abs(value) for _, line_points in series for _, value in line_points)))
     chart = _chart(series, days, -reach, reach, " points", [line, -line], colours=True)
-    mean = fmean(fmean(abs(f.diff) * 100 for f in day.forecasts) for day in days)
+    mean = fmean(map(mean_gap, days))
     legend = "".join(
-        f'<span class="key" style="background:{PALETTE[i % len(PALETTE)]}"></span>{escape(name)}'
+        f'<span class="key" style="background:{_colour(i, len(names))}"></span>{escape(name)}'
         for i, name in enumerate(names)
     )
     return (
@@ -212,7 +209,7 @@ def _chart(series, days, low, high, unit, marks, colours=False) -> str:
     for date, anchor in ends:
         parts.append(f'<text x="{x(date):.1f}" y="{height - 6}" text-anchor="{anchor}">{date}</text>')
     for index, (name, points) in enumerate(series):
-        colour = PALETTE[index % len(PALETTE)]
+        colour = _colour(index, len(series))
         css = "" if colours else f' class="{name}"'
         coordinates = " ".join(f"{x(d):.1f},{y(v):.1f}" for d, v in points)
         fill = f' style="fill:{colour};stroke:{colour}"' if colours else ""
@@ -222,9 +219,14 @@ def _chart(series, days, low, high, unit, marks, colours=False) -> str:
         for d, v in points:
             parts.append(
                 f'<circle{css}{fill} cx="{x(d):.1f}" cy="{y(v):.1f}" r="3">'
-                f"<title>{d}: {v:.2f}{unit}</title></circle>"
+                f"<title>{escape(name if colours else "")} {d}: {v:.2f}{unit}</title></circle>"
             )
     return "".join(parts) + "</svg>"
+
+
+def _colour(index: int, count: int) -> str:
+    """Spread the hues over the series, so that no two share a colour."""
+    return f"hsl({index * 360 // count}, 65%, 42%)"
 
 
 def _day_sections(days: list[Snapshot], sources: list[Source]) -> str:
@@ -241,7 +243,7 @@ def _day(day: Snapshot, sources: list[Source]) -> str:
     rows = "".join(
         f"<tr><td>{escape(f.candidate)}</td><td>{f.crowd_prob:.2%}</td><td>{f.ai_claude:.2%}</td>"
         f"<td>{f.ai_gemini:.2%}</td><td>{f.ai_deepseek:.2%}</td><td>{f.ai_avg:.2%}</td>"
-        f"<td>{f.diff * 100:+z.2f}</td></tr>"  # z: a tiny negative rounds to +0.00
+        f"<td>{points(f.diff)}</td></tr>"
         for f in sorted(day.forecasts, key=lambda f: f.crowd_prob, reverse=True)
     )
     return (
@@ -288,7 +290,7 @@ def _sources(sources: list[Source]) -> str:
             )
         out.append(
             f'<tr id="source-{source.id}"><td><a href="{escape(source.site)}">{escape(source.name)}'
-            f"</a></td><td>{escape(source.covers)}</td><td>{escape(source.language)}</td>"
+            f"</a></td><td>{escape(source.covers or source.category)}</td><td>{escape(source.language)}</td>"
             f'<td>{escape(source.lean)}</td><td><a href="{escape(source.feed)}">feed</a></td></tr>'
         )
     return "".join(out) + "</table>"

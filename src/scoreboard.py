@@ -38,16 +38,16 @@ def _render(days: list[Snapshot]) -> str:
         return f"No day is recorded yet.\n\n{UNSCORED}"
     latest = days[-1]
     flagged = ", ".join(
-        f"{forecast.candidate} ({_points(forecast.diff)})"
+        f"{forecast.candidate} ({points(forecast.diff)})"
         for forecast in flag_divergences(latest.forecasts)
     )
     forecasts = "\n".join(
-        f"| {f.candidate} | {f.crowd_prob:.2%} | {f.ai_avg:.2%} | {_points(f.diff)} "
+        f"| {f.candidate} | {f.crowd_prob:.2%} | {f.ai_avg:.2%} | {points(f.diff)} "
         f"| {f.ai_claude:.2%} | {f.ai_gemini:.2%} | {f.ai_deepseek:.2%} |"
         for f in sorted(latest.forecasts, key=lambda f: f.crowd_prob, reverse=True)
     )
     history = "\n".join(
-        f"| {day.date} | {_mean_gap(day):.2f} | {len(flag_divergences(day.forecasts))} |"
+        f"| {day.date} | {mean_gap(day):.2f} | {len(flag_divergences(day.forecasts))} |"
         for day in days[: -HISTORY_DAYS - 1 : -1]
     )
     recorded = (
@@ -71,7 +71,7 @@ Diverging by {THRESHOLD * 100:g} points or more: {flagged or "nobody"}.
 ### Gap over time
 
 The mean gap is the average over all candidates, ignoring the sign. It is \
-{fmean(map(_mean_gap, days)):.2f} points over all recorded days. The table shows the latest \
+{fmean(map(mean_gap, days)):.2f} points over all recorded days. The table shows the latest \
 {HISTORY_DAYS} at most.
 
 | Date | Mean gap | Candidates diverging |
@@ -79,11 +79,11 @@ The mean gap is the average over all candidates, ignoring the sign. It is \
 {history}"""
 
 
-def _mean_gap(day: Snapshot) -> float:
+def mean_gap(day: Snapshot) -> float:
     return fmean(abs(forecast.diff) * 100 for forecast in day.forecasts)
 
 
-def _points(diff: float) -> str:
+def points(diff: float) -> str:
     return f"{diff * 100:+z.2f}"  # z: a tiny negative rounds to +0.00, not to -0.00
 
 
