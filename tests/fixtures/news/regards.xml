@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Regards.fr</title>
+	<atom:link href="https://regards.fr/feed/" rel="self" type="application/rss+xml" />
+	<link>https://regards.fr</link>
+	<description>Indépendant et engagé depuis 1928</description>
+	<lastBuildDate>Mon, 23 Nov 2026 09:40:08 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.5</generator>
+
+<image>
+	<url>https://regards.fr/wp-content/uploads/2024/10/cropped-cropped-favicon-32x32.png</url>
+	<title>Regards.fr</title>
+	<link>https://regards.fr</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>Deux petits livres à mettre sous le sapin</title>
+		<link>https://regards.fr/deux-petits-livres-a-mettre-sous-le-sapin/?utm_source=rss&#038;utm_medium=rss&#038;utm_campaign=deux-petits-livres-a-mettre-sous-le-sapin</link>
+					<comments>https://regards.fr/deux-petits-livres-a-mettre-sous-le-sapin/#respond</comments>
+		
+		<dc:creator><![CDATA[Bernard Marx]]></dc:creator>
+		<pubDate>Mon, 23 Nov 2026 09:40:08 +0000</pubDate>
+				<category><![CDATA[L'actu]]></category>
+		<guid isPermaLink="false">https://regards.fr/?p=43279</guid>
+
+					<description><![CDATA[Notre chroniqueur Bernard Marx n'en finit plus de désespérer d'Emmanuel Macron. Alors il propose d'essayer de se remonter le moral avec deux lectures : le « Manifeste de Paris contre l'oligarchie internationale » et « Les caisses sont vides ».]]></description>
+										
+					
+					<wfw:commentRss>https://regards.fr/deux-petits-livres-a-mettre-sous-le-sapin/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+<item>
+		<title>Mascarade à Shenzhen – Tondelier et Autain derrière Mélenchon – Villepin comme un seul homme</title>
+		<link>https://regards.fr/mascarade-a-shenzhen-tondelier-et-autain-derriere-melenchon-villepin-comme-un-seul-homme/?utm_source=rss&#038;utm_medium=rss&#038;utm_campaign=mascarade-a-shenzhen-tondelier-et-autain-derriere-melenchon-villepin-comme-un-seul-homme</link>
+					<comments>https://regards.fr/mascarade-a-shenzhen-tondelier-et-autain-derriere-melenchon-villepin-comme-un-seul-homme/#respond</comments>
+		
+		<dc:creator><![CDATA[la Rédaction]]></dc:creator>
+		<pubDate>Sat, 21 Nov 2026 15:00:00 +0000</pubDate>
+				<category><![CDATA[Le Débrief]]></category>
+		<category><![CDATA[Chine]]></category>
+		<category><![CDATA[Droites]]></category>
+		<category><![CDATA[États-Unis]]></category>
+		<category><![CDATA[Gauche(s)]]></category>
+		<category><![CDATA[Présidentielle 2027]]></category>
+		<guid isPermaLink="false">https://regards.fr/?p=43277</guid>
+
+					<description><![CDATA[Comme chaque semaine, le débrief politique par Catherine Tricot et Pablo Pillaud-Vivien !]]></description>
+										
+					
+					<wfw:commentRss>https://regards.fr/mascarade-a-shenzhen-tondelier-et-autain-derriere-melenchon-villepin-comme-un-seul-homme/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+			</item>
+	</channel>
+</rss>

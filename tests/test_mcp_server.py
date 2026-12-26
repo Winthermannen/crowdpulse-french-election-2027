@@ -250,10 +250,10 @@ def test_get_news_returns_the_latest_headlines(call, network):
 
     headlines = call("get_news")["result"]
 
-    assert headlines[0]["title"].startswith("Election présidentielle avancée d'une semaine")
-    assert headlines[0]["source"] == "franceinfo"
+    assert headlines[0]["title"].startswith("Présidentielle 2027 : Équinoxe")
+    assert headlines[0]["source"] == "lacroix"
     assert datetime.fromisoformat(headlines[0]["published"]) == datetime(
-        2026, 12, 26, 10, 39, 53, tzinfo=UTC
+        2026, 12, 26, 12, 23, 23, tzinfo=UTC
     )
 
 

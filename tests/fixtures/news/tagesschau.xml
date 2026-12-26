@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Aktuelle Nachrichten aus Europa</title>
+    <link>https://www.tagesschau.de/ausland/europa</link>
+    <description>Die aktuellen Beiträge der Seite https://www.tagesschau.de/ausland/europa</description>
+    <language>de</language>
+    <copyright>ARD-aktuell / tagesschau.de</copyright>
+    <lastBuildDate>Sat, 26 Dec 2026 16:56:28 +0100</lastBuildDate>
+    <pubDate>Sat, 26 Dec 2026 16:56:28 +0100</pubDate>
+    <docs>http://blogs.law.harvard.edu/tech/rss</docs>
+    <ttl>90</ttl>
+    <dc:publisher>tagesschau.de</dc:publisher>
+    <dc:language>de</dc:language>
+    <dc:rights>ARD-aktuell / tagesschau.de</dc:rights>
+    <dc:date>2021-05-04T10:35:13Z</dc:date>
+    <dc:source>tagesschau.de</dc:source>
+    <item>
+      <title>Selenskyj warnt vor neuen russischen Angriffen</title>
+      <link>https://www.tagesschau.de/ausland/europa/ukraine-angriffe-222.html</link>
+      <description>Kurz nach Ablauf der Waffenruhe hatte Russland die Ukraine erneut attackiert. Der ukrainische Präsident Selenskyj warnt nun vor weiteren massiven Angriffen in den letzten Tagen des Jahres - Russland sammele aktuell dafür Raketen an.</description>
+      <pubDate>Sat, 26 Dec 2026 16:56:28 +0100</pubDate>
+      <guid>d5ea6782-98c3-4d0a-8e66-36b46253b244</guid>
+      <dc:date>2026-12-26T15:56:28Z</dc:date>
+      
+    </item>
+<item>
+      <title>Finnland meldet Luftraumverletzung durch Russland</title>
+      <link>https://www.tagesschau.de/ausland/europa/finnland-russland-luftraum-marschflugkoerper-100.html</link>
+      <description>Erst vor zwei Tagen hat die finnische Luftwaffe offenbar einen russischen Marschflugkörper abgeschossen. Nun drang ein russisches Flugzeug in den Luftraum des NATO-Staates ein. Der Vorfall werde untersucht, erklärte das Außenministerium.</description>
+      <pubDate>Sat, 26 Dec 2026 03:51:00 +0100</pubDate>
+      <guid>f9cde4d9-ff88-4038-ba66-7b23741babff</guid>
+      <dc:date>2026-12-26T02:51:00Z</dc:date>
+      
+    </item>
+<item>
+      <title>EU: Sorgenvoller Blick auf viele Wahlen</title>
+      <link>https://www.tagesschau.de/ausland/europa/eu-wahlen-2027-100.html</link>
+      <description>In drei großen EU-Ländern wird 2027 gewählt - in Frankreich, Italien und Polen. In Brüssel stellt man sich darauf ein, dass EU-kritische Stimmen in den Wahlen gestärkt werden oder sich behaupten können. Von S. Fritz.</description>
+      <pubDate>Fri, 25 Dec 2026 20:21:23 +0100</pubDate>
+      <guid>6096554b-3155-4611-9d10-91bff4e06814</guid>
+      <dc:date>2026-12-25T19:21:23Z</dc:date>
+      
+    </item>
+<item>
+      <title>Präsidentschaftswahl in Frankreich vorverlegt</title>
+      <link>https://www.tagesschau.de/ausland/europa/frankreich-praesidentschaftswahl-106.html</link>
+      <description>Ursprünglich sollte die zweite Rund der Präsidentschaftswahl in Frankreich am 2. Mai stattfinden. Doch es gab Bedenken. Am Tag der Arbeit gibt es traditionell große Demonstrationen. Nun wurde ein neuer Termin bekanntgegeben.</description>
+      <pubDate>Wed, 23 Dec 2026 18:11:52 +0100</pubDate>
+      <guid>6d77fc6e-eda0-4d1f-b7ca-68c45ee34d2d</guid>
+      <dc:date>2026-12-23T17:11:52Z</dc:date>
+      
+    </item>
+  </channel>
+</rss>

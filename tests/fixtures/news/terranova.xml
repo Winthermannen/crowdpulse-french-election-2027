@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<?xml-stylesheet type='text/xsl' href='/site/templates/rss.xsl' ?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+	<title>Flux RSS de Terra Nova</title>
+	<link>https://tnova.fr/rss/</link>
+	<atom:link href="https://tnova.fr/rss/" rel="self" type="application/rss+xml" />
+	<description>Terra Nova est un think tank progressiste indépendant ayant pour but de produire et diffuser des solutions politiques innovantes en France et en Europe.</description>
+	<pubDate>Sat, 26 Dec 2026 17:59:53 +0100</pubDate>
+	<copyright>Terra Nova</copyright>
+	<ttl>60</ttl>
+	<item>
+		<title>Entre convaincus, ambivalents et sceptiques : une nouvelle géographie de l’opinion climatique</title>
+		<description><![CDATA[Près de deux Français sur trois estiment que la transition écologique avance trop lentement. Comment expliquer, dès lors, les résistances que suscitent les politiques climatiques ? Une enquête inédite de Cluster17 pour Terra Nova distingue six profils de Français selon leur rapport à la transition écologique.]]></description>
+		<pubDate>Thu, 17 Dec 2026 05:00:00 +0100</pubDate>
+		<link>https://tnova.fr/ecologie/climat/entre-convaincus-ambivalents-et-sceptiques-une-nouvelle-geographie-de-lopinion-climatique/</link>
+		<guid>https://tnova.fr/ecologie/climat/entre-convaincus-ambivalents-et-sceptiques-une-nouvelle-geographie-de-lopinion-climatique/</guid>
+	</item>
+<item>
+		<title>L’IA s’invite dans la présidentielle</title>
+		<description><![CDATA[25 % des Français envisagent d’utiliser l’IA pour trancher une hésitation ou trouver un candidat à la présidentielle. L’IA s’invite dans la présidentielle 2027 mais ne se substitue pas aux autres outils.]]></description>
+		<pubDate>Thu, 10 Dec 2026 05:00:00 +0100</pubDate>
+		<link>https://tnova.fr/democratie/nouvelles-pratiques-democratiques/lia-sinvite-dans-la-presidentielle/</link>
+		<guid>https://tnova.fr/democratie/nouvelles-pratiques-democratiques/lia-sinvite-dans-la-presidentielle/</guid>
+	</item>
+<item>
+		<title>Vingt ans de web politique : de l’empowerment démocratique à la guerre cognitive à l’ère de l’intelligence artificielle</title>
+		<description><![CDATA[L’IA se développe partout, y compris dans les campagnes électorales. Cette irruption constitue une nouvelle étape de l’histoire déjà riche du web politique, devenu en quelques années un champ de bataille cognitive. Entre fantasme de manipulation de masse et rêve de délibération augmentée, le numérique a suscité espoirs et désillusions. Que faut-il attendre – ou craindre – de la vague de l’intelligence artificielle qui commence à déferler ?]]></description>
+		<pubDate>Mon, 07 Dec 2026 05:00:00 +0100</pubDate>
+		<link>https://tnova.fr/democratie/nouvelles-pratiques-democratiques/vingt-ans-de-web-politique-de-lempowerment-democratique-a-la-guerre-cognitive-a-lere-de-lintelligence-artificielle/</link>
+		<guid>https://tnova.fr/democratie/nouvelles-pratiques-democratiques/vingt-ans-de-web-politique-de-lempowerment-democratique-a-la-guerre-cognitive-a-lere-de-lintelligence-artificielle/</guid>
+	</item>
+<item>
+		<title>Présidentielle 2027 : la peur au centre</title>
+		<description><![CDATA[Que disent les Français lorsqu’on leur demande, sans aucune proposition de réponse, ce que leur évoque l’échéance de 2027 ? Les enquêtes menées depuis fin avril par Toluna Harris Interactive montrent que, si le désir de changement arrive toujours en tête des expressions spontanées, un vent d’inquiétude croissante souffle sur le centre et le centre-gauche.]]></description>
+		<pubDate>Thu, 29 Oct 2026 05:00:00 +0100</pubDate>
+		<link>https://tnova.fr/democratie/politique-institutions/presidentielle-2027-la-peur-au-centre/</link>
+		<guid>https://tnova.fr/democratie/politique-institutions/presidentielle-2027-la-peur-au-centre/</guid>
+	</item>
+</channel>
+</rss>

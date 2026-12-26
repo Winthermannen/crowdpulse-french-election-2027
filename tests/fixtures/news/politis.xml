@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>POLITIS</title>
+    <link>https://www.politis.fr</link>
+    <description><![CDATA[Un journal pour défricher les idées, nourrir les combats]]></description>
+    <item>
+      <type>web</type>
+      <guid>541719</guid>
+      <title>Israël : souvenons-nous de Yitzhak Rabin…</title>
+      <description><![CDATA[Alors que Netanyahoun déchaîne le fanatisme anti-arabe, Jean-Noël Barrot s’empresse de réaffirmer l’amitié franco-israélienne, après la victoire de Gadi Eisenkot.
+]]></description>
+      <pubDate>Mon, 21 Dec 2026 18:01:04 +0000</pubDate>
+      <enclosure url="https://www.politis.fr/wp-content/uploads/2026/12/AFP__20261219__E32L2G8__v1__HighRes__IsraelPoliticsProtest1-383x257.jpg" length="0" type="image/jpeg"/>
+      <link>https://www.politis.fr/api/proxy/?articleID=541719</link>
+      <accessPermission>free</accessPermission>
+    </item>
+<item>
+      <type>web</type>
+      <guid>540857</guid>
+      <title>Même réprimée, la jeunesse reste mobilisée</title>
+      <description><![CDATA[Les lycéen·nes et les étudiant·es préviennent : le 19 décembre signe le retour massif de la jeunesse dans la rue aux côtés des syndicats comme la CGT. Pourtant, le gouvernement utilise tous les moyens pour mettre fin à cette mobilisation.
+]]></description>
+      <pubDate>Fri, 18 Dec 2026 18:49:58 +0000</pubDate>
+      <enclosure url="https://www.politis.fr/wp-content/uploads/2026/12/AFP__20261208__D9TW9DZ__v1__HighRes__FrancePoliticsEducationDemo-383x257.jpg" length="0" type="image/jpeg"/>
+      <link>https://www.politis.fr/api/proxy/?articleID=540857</link>
+      <accessPermission>free</accessPermission>
+    </item>
+<item>
+      <type>web</type>
+      <guid>535355</guid>
+      <title>Sauver l’ONU, une priorité politique pour 2027</title>
+      <description><![CDATA[Alors que se joue la succession d’António Guterres à la tête des Nations unies au 1er janvier 2027, la campagne présidentielle française ignore très largement l’effondrement annoncé du multilatéralisme. Face à l’offensive des extrêmes droites partout sur la planète, renforcer la coopération internationale au service de la paix et du vivant n’est pas un combat d’arrière-garde mais bel et bien une priorité.
+]]></description>
+      <pubDate>Mon, 07 Dec 2026 14:03:30 +0000</pubDate>
+      <enclosure url="https://www.politis.fr/wp-content/uploads/2025/07/davi-mendes-rt3exrfx0pE-unsplash-383x257.jpeg" length="0" type="image/jpeg"/>
+      <link>https://www.politis.fr/api/proxy/?articleID=535355</link>
+      <accessPermission>free</accessPermission>
+    </item>
+  </channel>
+</rss>
+
+<!--
+Performance optimized by W3 Total Cache. Learn more: https://www.boldgrid.com/w3-total-cache/?utm_source=w3tc&utm_medium=footer_comment&utm_campaign=free_plugin
+
+Mise en cache objet de 443/444 objets utilisant Redis
+Mise en cache de page à l’aide de Disk: Enhanced 
+Minifié avec Disk
+
+Served from: www.politis.fr @ 2026-12-26 17:00:15 by W3 Total Cache
+-->

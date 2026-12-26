@@ -2,7 +2,7 @@
 
 import urllib.request
 
-# France 24 and RFI answer 403 to urllib's default User-Agent.
+# Some news sites answer 403 to urllib's default User-Agent.
 USER_AGENT = "python-rss-reader/1.0"
 
 

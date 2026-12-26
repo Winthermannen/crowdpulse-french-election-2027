@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+	<title>Social Europe</title>
+	<link>https://www.socialeurope.eu</link>
+	<atom:link href="https://www.socialeurope.eu/feed" rel="self" type="application/rss+xml" />
+	<description>Expert analysis and informed debate on political, economic and social issues</description>
+	<language>en-GB</language>
+	<lastBuildDate>Sat, 26 Dec 2026 16:59:50 +0000</lastBuildDate>
+	<image>
+		<url>https://www.socialeurope.eu/se/img/se-feed-icon-144.png</url>
+		<title>Social Europe</title>
+		<link>https://www.socialeurope.eu</link>
+		<width>144</width>
+		<height>144</height>
+	</image>
+	<item>
+		<title>AI in 2027: The Next Chapter and Beyond</title>
+		<link>https://www.socialeurope.eu/ai-in-2027-the-next-chapter-and-beyond</link>
+		<guid isPermaLink="true">https://www.socialeurope.eu/ai-in-2027-the-next-chapter-and-beyond</guid>
+		<pubDate>Wed, 23 Dec 2026 06:00:00 +0000</pubDate>
+		<dc:creator>Neil Lawrence</dc:creator>
+		<category>Society</category>
+		<description>Attacks on pension systems and a Microsoft Outlook outage reveal what really matters as AI spreads in 2027.</description>
+		<media:content url="https://www.socialeurope.eu/_emdash/api/media/file/01MAJFQPCZMASJTFDJZXCN1FP0.png" medium="image" width="1344" height="768"><media:description>A frail old patient in a hospital gown and slippers pushes a wheelchair in which a huge old desktop computer sits.</media:description></media:content>
+	</item>
+<item>
+		<title>Beyond the Superintelligence Race: A Humanist AI Strategy for Europe</title>
+		<link>https://www.socialeurope.eu/beyond-the-superintelligence-race-a-humanist-ai-strategy-for-europe</link>
+		<guid isPermaLink="true">https://www.socialeurope.eu/beyond-the-superintelligence-race-a-humanist-ai-strategy-for-europe</guid>
+		<pubDate>Tue, 22 Dec 2026 06:00:00 +0000</pubDate>
+		<dc:creator>Henning Meyer</dc:creator>
+		<category>Politics</category>
+		<category>AI Debate</category>
+		<description>Europe cannot win Silicon Valley’s race for superintelligence. It must set out its own path.</description>
+		<media:content url="https://www.socialeurope.eu/_emdash/api/media/file/01MAM1Z2X9672YT1QDMTHDRR15.png" medium="image" width="1344" height="768"><media:description>A woman cycles along a flat country road towards a village with a church tower, while a small smiling robot sits on the carrier behind her with a red shopping basket holding a loaf of bread on its lap and a leafy green stalk in one hand.</media:description></media:content>
+	</item>
+<item>
+		<title>Young Europeans Have Jobs but Cannot Afford Adulthood</title>
+		<link>https://www.socialeurope.eu/young-europeans-have-jobs-but-cannot-afford-adulthood</link>
+		<guid isPermaLink="true">https://www.socialeurope.eu/young-europeans-have-jobs-but-cannot-afford-adulthood</guid>
+		<pubDate>Mon, 21 Dec 2026 06:00:00 +0000</pubDate>
+		<dc:creator>Massimiliano Mascherini and Alberto Naretto</dc:creator>
+		<category>Society</category>
+		<category>EF 2026</category>
+		<description>More than half of young respondents say their government ignores them, and social media deepens the grievance.</description>
+		<media:content url="https://www.socialeurope.eu/_emdash/api/media/file/01MAEQ1GF81RSWCEQPNXET9MZ0.png" medium="image" width="1344" height="768"><media:description>Illustration of a grown worker in overalls and boots lying in a child's red car-shaped bed, a packed box beside it.</media:description></media:content>
+	</item>
+</channel>
+</rss>

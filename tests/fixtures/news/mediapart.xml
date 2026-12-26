@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0" xml:base="https://www.mediapart.fr/"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:media="http://search.yahoo.com/mrss/"
+     xmlns:atom="http://www.w3.org/2005/Atom"
+>
+    <channel>
+        <title>Mediapart</title>
+        <link>https://www.mediapart.fr/</link>
+        <atom:link href="https://www.mediapart.fr/articles/feed" rel="self" type="application/rss+xml" />
+        <description>Mediapart</description>
+        <language>fr</language>
+                    <item>
+                <title><![CDATA[«Armala»: les veuves de Gaza et le féminisme des réceptions]]></title>
+                <link>https://www.mediapart.fr/journal/international/261226/armala-les-veuves-de-gaza-et-le-feminisme-des-receptions</link>
+                <description><![CDATA[À Gaza, le génocide tue un mari et détruit les tribunaux qui protégeaient sa femme. Puis la belle-famille et un système d’aide conçu autour des hommes prennent ce qui reste. Et à Genève, on m’a invitée à parler de guérison.]]></description>
+                <media:content url="https://static.mediapart.fr/etmagine/default/files/2026/12/24/261221-img-armala-les-veuves-de-gaza-et-le-feminisme-des-receptions.jpg" medium="image"><media:title type="plain">« Armala » : les veuves de Gaza et le féminisme des réceptions © Photo Eyad Baba / AFP</media:title></media:content>
+                <comments>https://www.mediapart.fr/journal/international/261226/armala-les-veuves-de-gaza-et-le-feminisme-des-receptions/commentaires</comments>
+                <category><![CDATA[International]]></category>
+                <dc:subject><![CDATA[bande de Gaza, Guerre au Proche-Orient, Proche et Moyen-Orient]]></dc:subject>
+                <pubDate>Sat, 26 Dec 2026 15:22:50 +0100</pubDate>
+                <dc:creator>Nour Elassy</dc:creator>
+                <guid isPermaLink="false">1368319 at https://www.mediapart.fr/</guid>
+            </item>
+<item>
+                <title><![CDATA[Les luttes sociales et écologiques des ouvriers de la donnée ]]></title>
+                <link>https://www.mediapart.fr/journal/culture-et-idees/261226/les-luttes-sociales-et-ecologiques-des-ouvriers-de-la-donnee</link>
+                <description><![CDATA[Comment se battre contre l’exploitation des travailleurs et des terres par les géants du numérique? Discussion entre des activistes kényan et chilien et le sociologue Antonio Casilli.]]></description>
+                <media:content url="https://static.mediapart.fr/etmagine/default/files/2026/12/25/maxresdefault-2.jpg" medium="image"><media:title type="plain">Les luttes sociales et écologiques des ouvriers de la donnée  © Photo illustration Justine Vernier / Mediapart</media:title></media:content>
+                <comments>https://www.mediapart.fr/journal/culture-et-idees/261226/les-luttes-sociales-et-ecologiques-des-ouvriers-de-la-donnee/commentaires</comments>
+                <category><![CDATA[Hacker la tech (2/5)]]></category>
+                <dc:subject><![CDATA[A la Une, Entreprises, Intelligence artificielle, Numérique]]></dc:subject>
+                <pubDate>Sat, 26 Dec 2026 14:01:31 +0100</pubDate>
+                <dc:creator>La rédaction de Mediapart</dc:creator>
+                <guid isPermaLink="false">1368352 at https://www.mediapart.fr/</guid>
+            </item>
+            </channel>
+</rss>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	  xmlns:media="http://search.yahoo.com/mrss/"
+>
+
+<channel>
+	<title>Parti Socialiste</title>
+	<atom:link href="https://parti-socialiste.fr/feed/" rel="self" type="application/rss+xml" />
+	<link>https://parti-socialiste.fr</link>
+	<description>Pour un avenir social, écologique &#38; démocratique</description>
+	<lastBuildDate>Wed, 23 Dec 2026 20:41:20 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.2</generator>
+
+<image>
+	<url>https://parti-socialiste.fr/wp-content/uploads/2026/04/PS-favicon-150x150.webp</url>
+	<title>Parti Socialiste</title>
+	<link>https://parti-socialiste.fr</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>Communiqué de presse : Décès de Clint Eastwood : le Parti socialiste salue l’oeuvre monumentale d’un réalisateur de génie</title>
+		<link>https://parti-socialiste.fr/communiques-de-presse/communique-de-presse-deces-de-clint-eastwood-le-parti-socialiste-salue-loeuvre-monumentale-dun-realisateur-de-genie/</link>
+		
+		<dc:creator><![CDATA[ps-comm-1]]></dc:creator>
+		<pubDate>Wed, 23 Dec 2026 20:31:19 +0000</pubDate>
+				<category><![CDATA[Communiqués de presse]]></category>
+		<guid isPermaLink="false">https://parti-socialiste.fr/?p=5940</guid>
+
+					<description><![CDATA[Le Parti socialiste apprend avec tristesse le décès de Clint Eastwood, ce 22 décembre, à l’âge de 96 ans. La carrière de cet acteur et cinéaste hors-pair rassemble plus d’un demi-siècle de chefs-d&#8217;œuvre. Révélé au monde dans les années 1960 avec la Trilogie du dollar, aux côtés de Sergio Leone, il avait ensuite bâti derrière [&#8230;]]]></description>
+		
+		
+		
+				<media:content url="https://parti-socialiste.fr/wp-content/uploads/2026/12/PS26_VISUEL_CP-Clint-819x1024.png" medium="image" type="image/png" width="800" height="1000" />
+	</item>
+<item>
+		<title>Décès de William Sheller : le Parti socialiste rend hommage à un artiste généreux qui a durablement influencé la scène artistique française</title>
+		<link>https://parti-socialiste.fr/communiques-de-presse/william-sheller-parti-socialiste-rend-hommage/</link>
+		
+		<dc:creator><![CDATA[ps-comm-1]]></dc:creator>
+		<pubDate>Fri, 18 Dec 2026 16:04:30 +0000</pubDate>
+				<category><![CDATA[Communiqués de presse]]></category>
+		<guid isPermaLink="false">https://parti-socialiste.fr/?p=5937</guid>
+
+					<description><![CDATA[&#8211; Vendredi 18 décembre 2026 Le Parti socialiste apprend avec émotion le décès de William Sheller, jeudi 17 décembre, à l’âge de 80 ans. Avec lui, c’est une pierre angulaire du patrimoine français qui nous quitte. Auteur, compositeur, interprète, pianiste et arrangeur, William Sheller portait l&#8217;une des voix les plus singulières de la chanson française. [&#8230;]]]></description>
+		
+		
+		
+				<media:content url="https://parti-socialiste.fr/wp-content/uploads/2026/12/CP-William-Sheller-819x1024.webp" medium="image" type="image/webp" width="800" height="1000" />
+	</item>
+	</channel>
+</rss>

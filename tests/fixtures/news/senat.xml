@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="ISO-8859-15"?>
+<feed xmlns="http://www.w3.org/2005/Atom" version="0.3" xml:lang="fr-FR">
+<title>Sénat - communiqués de presse</title>
+<subtitle>Les derniers communiqués de presse du Sénat</subtitle>
+<link href="http://www.senat.fr/rss/syndication.html"/>
+<updated>2026-12-18T08:12:49Z</updated>
+<modified>2026-12-18T08:12:49Z</modified>
+<author>
+<name>Sénat français</name>
+<email>sitn@senat.fr</email>
+<uri>http://www.senat.fr/</uri>
+</author>
+<icon>http://www.senat.fr/images/logoniv1.gif</icon>
+<id>https://www.senat.fr/rss/presse.xml</id>
+<entry>
+<title>Urgence : sauver la présence postale dans les territoires !</title>
+<link href="https://www.senat.fr//salle-de-presse/communiques-de-presse/presse/18-12-2026/urgence-sauver-la-presence-postale-dans-les-territoires-1.html"  rel="alternate" type="text/html"/>
+<id>https://www.senat.fr//salle-de-presse/communiques-de-presse/presse/18-12-2026/urgence-sauver-la-presence-postale-dans-les-territoires-1.html</id>
+<updated>2026-12-18T08:12:49Z</updated>
+<modified>2026-12-18T08:12:49Z</modified>
+<published>2026-12-18T08:12:49Z</published>
+<issued>2026-12-18T08:12:49Z</issued>
+<created>2026-12-18T08:12:49Z</created>
+<category term="communiqués de presse"/>
+<summary>Communiqué de presse du 18/12/2026</summary>
+</entry>
+<entry>
+<title>Explosion d'une usine d'armement en Serbie : le groupe d'amitié France-Balkans occidentaux exprime sa solidarité</title>
+<link href="https://www.senat.fr//salle-de-presse/communiques-de-presse/presse/16-12-2026/explosion-dune-usine-darmement-en-serbie-le-ga-france-balkans-occidentaux-exprime-sa-solidarite.html"  rel="alternate" type="text/html"/>
+<id>https://www.senat.fr//salle-de-presse/communiques-de-presse/presse/16-12-2026/explosion-dune-usine-darmement-en-serbie-le-ga-france-balkans-occidentaux-exprime-sa-solidarite.html</id>
+<updated>2026-12-16T11:08:38Z</updated>
+<modified>2026-12-16T11:08:38Z</modified>
+<published>2026-12-16T11:08:38Z</published>
+<issued>2026-12-16T11:08:38Z</issued>
+<created>2026-12-16T11:08:38Z</created>
+<category term="communiqués de presse"/>
+<summary>Communiqué de presse du 16/12/2026</summary>
+</entry>
+<entry>
+<title>Budget 2027 : malgré l'échec de la CMP, les choix courageux du Sénat doivent désormais guider le Gouvernement</title>
+<link href="https://www.senat.fr//salle-de-presse/communiques-de-presse/presse/09-12-2026/budget-2027-malgre-lechec-de-la-cmp-les-choix-courageux-du-senat-doivent-desormais-guider-le-gouvernement.html"  rel="alternate" type="text/html"/>
+<id>https://www.senat.fr//salle-de-presse/communiques-de-presse/presse/09-12-2026/budget-2027-malgre-lechec-de-la-cmp-les-choix-courageux-du-senat-doivent-desormais-guider-le-gouvernement.html</id>
+<updated>2026-12-09T21:32:21Z</updated>
+<modified>2026-12-09T21:32:21Z</modified>
+<published>2026-12-09T21:32:21Z</published>
+<issued>2026-12-09T21:32:21Z</issued>
+<created>2026-12-09T21:32:21Z</created>
+<category term="communiqués de presse"/>
+<summary>Communiqué de presse du 09/12/2026</summary>
+</entry>
+</feed>

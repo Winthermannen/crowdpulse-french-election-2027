@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Rue89 Strasbourg</title>
+	<atom:link href="https://www.rue89strasbourg.com/feed" rel="self" type="application/rss+xml" />
+	<link>https://www.rue89strasbourg.com/</link>
+	<description>Enquêtes et actualité à Strasbourg et Eurométropole</description>
+	<lastBuildDate>Thu, 24 Dec 2026 09:57:07 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.5</generator>
+
+<image>
+	<url>https://www.rue89strasbourg.com/wp-content/uploads/2021/11/cropped-rue89logo-800-carre-32x32.jpg</url>
+	<title>Rue89 Strasbourg</title>
+	<link>https://www.rue89strasbourg.com/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+<site xmlns="com-wordpress:feed-additions:1">48836773</site>	<item>
+		<title>Ultra-trail, danse, swing et déconstruction : de quoi s&#8217;échauffer en janvier</title>
+		<link>https://www.rue89strasbourg.com/selection-culturelle-janvier-2027-414551</link>
+					<comments>https://www.rue89strasbourg.com/selection-culturelle-janvier-2027-414551#respond</comments>
+		
+		<dc:creator><![CDATA[Fanny Laemmel]]></dc:creator>
+		<pubDate>Sat, 26 Dec 2026 05:00:00 +0000</pubDate>
+				<category><![CDATA[Annonce]]></category>
+		<category><![CDATA[cheval blanc]]></category>
+		<category><![CDATA[culture]]></category>
+		<category><![CDATA[espace django reinhardt]]></category>
+		<category><![CDATA[La Grenze]]></category>
+		<category><![CDATA[Le Maillon]]></category>
+		<category><![CDATA[Pôle sud]]></category>
+		<guid isPermaLink="false">https://www.rue89strasbourg.com/?p=414551</guid>
+
+					<description><![CDATA[Pas besoin de bonnes résolutions pour se mettre en mouvement en janvier. De l’ultra-trail au swing manouche, du théâtre qui décoiffe à la danse sous toutes ses formes, notre sélection du mois a de quoi dégourdir le corps et la tête.]]></description>
+		
+					<wfw:commentRss>https://www.rue89strasbourg.com/selection-culturelle-janvier-2027-414551/feed</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">414551</post-id>	</item>
+<item>
+		<title>Couvre-feu, stationnement… Les informations pratiques pour le Nouvel an à Strasbourg</title>
+		<link>https://www.rue89strasbourg.com/nouvel-an-couvre-feu-stationnement-trafic-cts-2026-414527</link>
+					<comments>https://www.rue89strasbourg.com/nouvel-an-couvre-feu-stationnement-trafic-cts-2026-414527#comments</comments>
+		
+		<dc:creator><![CDATA[Eva Chibane]]></dc:creator>
+		<pubDate>Sat, 26 Dec 2026 05:00:00 +0000</pubDate>
+				<category><![CDATA[Accès libre]]></category>
+		<category><![CDATA[nouvel an]]></category>
+		<guid isPermaLink="false">https://www.rue89strasbourg.com/?p=414527</guid>
+
+					<description><![CDATA[Couvre-feu pour les mineurs, interdiction de stationnement, parkings surveillés… La préfecture du Bas-Rhin et l’Eurométropole de Strasbourg ont pris plusieurs mesures pour la soirée du Nouvel an 2027.]]></description>
+		
+					<wfw:commentRss>https://www.rue89strasbourg.com/nouvel-an-couvre-feu-stationnement-trafic-cts-2026-414527/feed</wfw:commentRss>
+			<slash:comments>4</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">414527</post-id>	</item>
+<item>
+		<title>Rétrospective 2026 : les dossiers et séries qui ont marqué l&#8217;année en Alsace</title>
+		<link>https://www.rue89strasbourg.com/retrospective-2026-dossiers-series-annee-alsace-413501</link>
+					<comments>https://www.rue89strasbourg.com/retrospective-2026-dossiers-series-annee-alsace-413501#comments</comments>
+		
+		<dc:creator><![CDATA[Margaux Delanys]]></dc:creator>
+		<pubDate>Fri, 25 Dec 2026 05:00:00 +0000</pubDate>
+				<category><![CDATA[blogs]]></category>
+		<category><![CDATA[médias]]></category>
+		<guid isPermaLink="false">https://www.rue89strasbourg.com/?p=413501</guid>
+
+					<description><![CDATA[Vu de Strasbourg, 2026 aura été une année de bascules. Canicule, reculs environnementaux, mobilisation historique de la jeunesse et répression sans précédent, arrivée du RN à la tête d’une mairie alsacienne… Retour sur les enquêtes, reportages et séries qui ont marqué l’année.]]></description>
+		
+					<wfw:commentRss>https://www.rue89strasbourg.com/retrospective-2026-dossiers-series-annee-alsace-413501/feed</wfw:commentRss>
+			<slash:comments>4</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">413501</post-id>	</item>
+	</channel>
+</rss>

@@ -51,7 +51,7 @@ The email goes through Resend rather than SMTP: it needs one API key and no mail
 | --- | --- |
 | `data/predictions.csv` | Append-only ledger of daily snapshots |
 | `data/candidates.json` | Tracked candidates plus `Other` |
-| `src/fetchers/` | Polymarket odds; news via RSS |
+| `src/fetchers/` | Polymarket odds; news via RSS and Atom |
 | `src/mcp_server/` | FastMCP server exposing the tools below |
 | `src/jury/` | Queries each juror independently; validates responses against a strict Pydantic/JSON schema |
 | `src/scoring/` | Multi-class Brier Score |
@@ -113,47 +113,125 @@ The list is ordered by surname because jurors see it; ordering by price would le
 
 ## News source
 
-`fetch_headlines` reads four public RSS feeds, verified live on 2026-12-26:
+`fetch_headlines` reads 46 public RSS and Atom feeds, chosen to cover the political spectrum, the regions, foreign outlets, institutions, parties and pollsters. All were verified live on 2026-12-26.
 
-| Feed | URL | Items used |
-| --- | --- | --- |
-| franceinfo, election section | `https://www.franceinfo.fr/elections/presidentielle.rss` | All |
-| France 24, France section | `https://www.france24.com/fr/france/rss` | Those mentioning "présidentielle" |
-| RFI, France section | `https://www.rfi.fr/fr/france/rss` | Those mentioning "présidentielle" |
-| Public Sénat | `https://www.publicsenat.fr/feed` | Those mentioning "présidentielle" |
+**What it returns**
 
-- It returns at most 30 headlines from the last 7 days, newest first, without repeated titles. The topic check does not tell a foreign presidential election from the French one.
+- At most 60 headlines from the last 14 days, newest first, without repeated titles. Weekly outlets and pollsters publish too rarely for a shorter window.
+- **Balance**: at most 3 headlines per source. When there are more than 60, every source keeps its latest before any source keeps a second.
+- **Topic**: an item counts if its title or summary uses a term such as "présidentielle", "présidentiable", "parrainages", "intentions de vote", "primaire de la gauche", or "presidential" in English, German or Spanish. An item from a source abroad must also mention France. A French source writing about another country's presidential election still gets through.
+- Summaries are cut to 300 characters, after the betting filter has read the whole text.
 - A broken feed is logged and skipped. If no feed gives a usable headline it raises `NewsError`.
-- France 24 and RFI reject Python's default User-Agent, so the fetchers send their own.
-- Le Monde's feed is left out because its licence allows strictly personal use only.
+- Many sites reject Python's default User-Agent, so the fetchers send their own.
 
-**Betting filter.** An item is dropped whole if its title, summary or link names a prediction market or bookmaker, or uses betting vocabulary in French or English ("parieurs", "marchés prédictifs", "odds").
+**Betting filter.** An item is dropped whole if its title, summary or link names a prediction market or bookmaker, or uses betting vocabulary in French, English, German or Spanish ("parieurs", "marchés prédictifs", "odds", "Wettquoten", "casas de apuestas").
 
+- Disguised letters are read as plain ones: Unicode NFKC folds styled letters ("𝗣𝗼𝗹𝘆𝗺𝗮𝗿𝗸𝗲𝘁"), marks added to letters are removed, and a table covers what NFKC leaves alone, small capitals and the Cyrillic and Greek letters that look Latin.
 - "cote", "coté à 3,40", "à 5/1" and lowercase "paris" (bets) are checked in the title and summary only, because links lose the accents and capitals that set them apart from "côte" and "Paris".
 - Opinion polls are news, not odds, and are kept, including "cote de popularité" and similar poll terms.
 - The filter prefers losing a headline to leaking a price, so idioms such as "Bayrou parie sur le centre" are lost too.
 - It works on wording, so it cannot catch a market price quoted without any recognised word.
 
-## Social sources
+### Sources
 
-**Open: nothing is built.** The jury is meant to receive public social posts alongside the news, from Reddit and X. Checked on 2026-12-26, Reddit cannot be read legally for free and X costs money, so the source has to be chosen before a fetcher is written.
+The language and lean labels are for people reading this file. The lean is the project's own judgement, not the outlet's claim. A juror may see the source name but never the label.
 
-**Reddit: no access available.**
+| Source | Language | Lean | Feed |
+| --- | --- | --- | --- |
+| **National press and broadcasters** | | | |
+| `lacroix`: La Croix | fr | Centre, Catholic | `https://www.la-croix.com/rss` |
+| `telos`: Telos, essays | fr | Centre, liberal | `https://www.telos-eu.com/fr/rss.xml` |
+| `theconversation`: The Conversation France, academics | fr | None declared | `https://theconversation.com/fr/politique/articles.atom` |
+| `politis`: Politis | fr | Left | `https://www.politis.fr/flux-rss/` |
+| `mediapart`: Mediapart | fr | Left | `https://www.mediapart.fr/articles/feed` |
+| `regards`: Regards | fr | Left | `https://regards.fr/feed/` |
+| `blast`: Blast | fr | Left | `https://api.blast-info.fr/rss_articles.xml` |
+| `streetpress`: StreetPress | fr | Left | `https://www.streetpress.com/rss.xml` |
+| `economiematin`: Économie Matin | fr | Right, economically liberal | `https://www.economiematin.fr/feed` |
+| `conflits`: Conflits, geopolitics | fr | Right | `https://www.revueconflits.com/feed/` |
+| `lincorrect`: L'Incorrect | fr | Far right | `https://lincorrect.org/feed/` |
+| `tvlibertes`: TV Libertés | fr | Far right | `https://tvl.fr/feed` |
+| `lcp`: LCP, National Assembly channel | fr | Public, neutral remit | `https://lcp.fr/rss.xml` |
+| `publicsenat`: Public Sénat, Senate channel | fr | Public, neutral remit | `https://www.publicsenat.fr/feed` |
+| **Regions** | | | |
+| `rue89strasbourg`: Rue89 Strasbourg | fr | Left | `https://www.rue89strasbourg.com/feed` |
+| `rue89lyon`: Rue89 Lyon | fr | Left | `https://www.rue89lyon.fr/feed/` |
+| `rue89bordeaux`: Rue89 Bordeaux | fr | Left | `https://rue89bordeaux.com/feed/` |
+| `placegrenet`: Place Gre'net, Grenoble | fr | None declared | `https://www.placegrenet.fr/feed` |
+| `tahitiinfos`: Tahiti Infos | fr | None declared | `https://www.tahiti-infos.com/xml/syndication.rss` |
+| **Abroad** | | | |
+| `ukrinform`: Ukrinform, Ukrainian state agency | fr | Ukrainian government | `https://www.ukrinform.fr/rss/block-lastnews` |
+| `rts`: RTS, Swiss public broadcaster | fr | Public, neutral remit | `https://www.rts.ch/info/monde/?format=rss/news` |
+| `tagesschau`: tagesschau, German public broadcaster | de | Public, neutral remit | `https://www.tagesschau.de/ausland/europa/index~rss2.xml` |
+| `eldiario`: elDiario.es | es | Left | `https://www.eldiario.es/rss/internacional/` |
+| `theconversation_en`: The Conversation, global edition | en | None declared | `https://theconversation.com/global/articles.atom` |
+| `globalvoices`: Global Voices | en | None declared | `https://globalvoices.org/feed/` |
+| `socialeurope`: Social Europe, essays | en | Centre left | `https://www.socialeurope.eu/feed` |
+| `brusselssignal`: Brussels Signal | en | Right | `https://brusselssignal.eu/feed/` |
+| `kyivindependent`: Kyiv Independent | en | None declared | `https://kyivindependent.com/news-archive/rss/` |
+| **Institutions** | | | |
+| `conseilconstitutionnel`: Conseil constitutionnel | fr | Institution | `https://www.conseil-constitutionnel.fr/flux/rss.xml` |
+| `senat`: Senate press releases | fr | Institution | `https://www.senat.fr/rss/presse.xml` |
+| `assemblee`: National Assembly press releases | fr | Institution | `https://www.assemblee-nationale.fr/dyn/rss/communiques-de-presse.xml` |
+| **Parties and campaigns** | | | |
+| `lo`: Lutte ouvrière | fr | Far left | `https://lutte-ouvriere.org/xml/rss/actualite.xml` |
+| `npa`: NPA-L'Anticapitaliste | fr | Far left | `https://npa-lanticapitaliste.org/rss.xml` |
+| `melenchon2027`: Mélenchon campaign | fr | Radical left | `https://melenchon2027.fr/feed/` |
+| `pcf`: Parti communiste | fr | Left | `https://www.pcf.fr/rss.xml` |
+| `ps`: Parti socialiste | fr | Centre left | `https://parti-socialiste.fr/feed/` |
+| `placepublique`: Place publique, Glucksmann | fr | Centre left | `https://www.place-publique.eu/rss.xml` |
+| `modem`: MoDem | fr | Centre | `https://www.mouvementdemocrate.fr/rss.xml` |
+| `lr`: Les Républicains | fr | Right | `https://republicains.fr/feed/` |
+| `debout`: Debout la France | fr | Right, sovereignist | `https://www.debout-la-france.fr/feed/` |
+| `patriotes`: Les Patriotes | fr | Far right, sovereignist | `https://les-patriotes.fr/feed/` |
+| `upr`: UPR, Asselineau | fr | Sovereignist, neither left nor right | `https://www.upr.fr/feed/` |
+| **Polling institutes and research** | | | |
+| `elabe`: Elabe | fr | Pollster | `https://elabe.fr/feed/` |
+| `cluster17`: Cluster17 | fr | Pollster | `https://cluster17.com/feed/` |
+| `opinionway`: OpinionWay | fr | Pollster | `https://www.opinion-way.com/fr/feed/` |
+| `terranova`: Terra Nova, think tank | fr | Centre left | `https://tnova.fr/feed/` |
 
-- Reddit [announced](https://techcrunch.com/2026/09/30/reddit-is-killing-rss-feeds-ending-public-api-access-because-of-ai-bots/) on 2026-09-30 that RSS ends on 2026-11-13 and the public Data API in March 2027, before the election on 11 and 25 April. New access requests [stopped](https://ppc.land/reddit-to-halt-public-data-api-access-in-march-2027-as-14-000-apps-register/) on 2026-10-31, and apps not registered by 2027-01-12 start losing access. These dates come from press reports; Reddit's own posts were not read.
-- Requests agree: `https://www.reddit.com/r/france/new.rss` answers 404, and `/r/france/about.json` and `oauth.reddit.com` without a token answer 403. `robots.txt` disallows every path.
-- The [Data API Terms](https://redditinc.com/policies/data-api-terms) allow access only with Reddit's own credentials and only for the approved use case. Commercial use, and anything the terms do not expressly permit, needs a separate agreement. Training AI models on posts is banned; showing posts to a model is not mentioned.
-- Devvit, Reddit's replacement platform, runs apps inside Reddit. Its [rules](https://developers.reddit.com/docs/devvit_rules) require approval for outside requests and for LLM use, and approve only Gemini and ChatGPT, so Claude and DeepSeek could not read the posts.
+**Known gaps.** The list is not balanced, and the jury may inherit that.
 
-**X: available, paid.**
+- **Parties**: no usable feed was found for Rassemblement National, Renaissance, Horizons, Reconquête, UDI or La France insoumise's party site, so party sources lean left and sovereignist. Those parties' candidates are covered by the press only.
+- **Press**: most large French outlets forbid this use (below), so what remains is smaller and has more on the left than on the right.
+- **Agencies**: Ukrinform is the only news agency. AFP refuses automated readers.
+- **Uneven days**: on 2026-12-26, 20 of the 46 sources had an election headline.
 
-- [Pricing](https://docs.x.com/x-api/getting-started/pricing.md) is prepaid credits with no subscription: $0.005 per post read and $0.010 per user read. 100 posts a day is $0.50 a day, or $60 from 27 December to 25 April. A spending limit can be set. A first card purchase can earn [$20 of credits](https://docs.x.com/x-api/getting-started/free-credits.md), which expire after 3 months.
-- [Recent search](https://docs.x.com/x-api/posts/search/introduction.md), `GET /2/tweets/search/recent`, covers the last 7 days with up to 100 posts per request. It needs a developer account and an app token. It has not been called.
-- The [Developer Agreement](https://docs.x.com/developer-terms/agreement.md) bans training foundation models on posts, profiling individuals by political belief, and passing content to third parties unless expressly permitted. It does not say whether sending posts to outside model APIs counts, so X should confirm that before any purchase. Full posts must [not be published](https://docs.x.com/developer-terms/restricted-use-cases.md), for example in a public repository.
+### Which sources may be read
 
-**Bluesky: a free alternative, not requested.** `GET https://api.bsky.app/xrpc/app.bsky.feed.searchPosts` answered without a key and returned French election posts minutes old. `robots.txt` allows crawling the public API, and the [documentation](https://bsky.network/docs/rate-limits) calls its limits generous. `public.api.bsky.app`, the host it recommends for public web use, answered 403 to the same search.
+A feed is read only if all of these hold:
 
-**Filter.** Social posts do quote the market: a Bluesky search for "Polymarket présidentielle" found 34, some giving a candidate's price. Some use styled Unicode letters ("𝗣𝗿𝗲́𝘀𝗶𝗱𝗲𝗻𝘁𝗶𝗲𝗹𝗹𝗲"), which the news filter's NFC normalisation does not fold to plain ones. Any social fetcher must fold them before applying the [betting filter](#news-source).
+1. `robots.txt` allows it, both for our reader and for AI assistants that read pages on request (`Claude-User`, `ChatGPT-User` and similar), because CrowdPulse passes headlines to AI models. Blocks aimed only at training crawlers (`GPTBot`, `CCBot`) do not count: CrowdPulse trains nothing.
+2. The site does not reserve text and data mining, by a `tdm-reservation` signal or in its terms, unless it exempts this kind of use.
+3. Its terms do not forbid automated reading, extraction, copying, storage, transmission, any use at all, or use with AI, and do not limit its RSS feeds to private readers.
+
+The live tests repeat the first check, and the `tdmrep.json` part of the second. Terms have to be read by a person. For Kyiv Independent, Brussels Signal, Ukrinform, StreetPress, Tahiti Infos and tagesschau no terms of use were found. The `robots.txt` of tagesschau and RTS bans AI training but exempts grounding answers in their content with attribution, so each headline must keep its source and link.
+
+**Open, for Step 5: publishing.** Almost every remaining site reserves its copyright, and many allow only personal, non-commercial use. CrowdPulse must therefore stay non-commercial and must not republish their texts. The recorded feeds in `tests/fixtures/news` hold short excerpts, and `news_summary` is stored in the ledger, so decide how to handle both before this repository is made public.
+
+**Sources left out**, checked on 2026-12-26:
+
+| Reason | Sources |
+| --- | --- |
+| Terms or signals forbid AI use, data mining or automated reading | franceinfo, France 24 and RFI (used until this check), Radio France, France 3, TF1 Info, Libération, Le Figaro, Le Parisien, L'Humanité, 20 Minutes, La Dépêche, Midi Libre, Le Télégramme, the EBRA regional papers, Challenges, Alternatives économiques, Valeurs actuelles, Capital, Europe 1, Le JDD, HuffPost, Le Monde diplomatique, Marsactu, Guardian, BBC, DW, New York Times, Financial Times, FAZ, Süddeutsche Zeitung, Spiegel, taz, Al Jazeera, RAI, Adnkronos, La Vanguardia, New Statesman, Irish Times, Time, Le Temps, The Local, Dagens Nyheter |
+| Terms forbid extraction, copying, storage, transmission or any use | BFM TV, Sud Radio, Le Grand Continent, Boulevard Voltaire, Breizh-info, Lyon Capitale, LyonMag, Corse Net Infos, EUobserver, Foreign Policy, Europa Press, AGI, ZDF, Deutschlandfunk, Infobae, Les Écologistes, Ipsos, Sciences Po (Cevipof) |
+| Feeds for private readers only | Le Monde, CNews, Causeur, Front Populaire, Le Poulpe, Les Surligneurs, ANSA, NPR, n-tv |
+| `robots.txt` blocks AI assistants | L'Express, Nouvel Obs, Les Échos, Slate.fr, Basta!, Euronews, Politico Europe, El País, El Mundo, Corriere della Sera, Der Standard, La Libre Belgique, RTBF, VRT, Le Devoir, Radio-Canada, CBC, RTE, Sky News, SVT, The Hindu, ABC Australia, UnHerd, Semafor |
+| AI use needs a paid licence | Atlantico |
+| `robots.txt` or the server refuses our reader | Ouest-France, La Nouvelle République, Contrepoints, Il Fatto Quotidiano, AFP, Le Point, L'Opinion, Marianne, Sud Ouest, La Voix du Nord, La Montagne, Actu.fr, Reporterre, Frontières, Nouvelle Énergie |
+| No working feed found | Interior Ministry, Ifop, BVA, Odoxa, CSA |
+| Terms could not be read | Euractiv, La Repubblica, Público, Politico |
+
+## Social sources considered and rejected
+
+On 2026-12-26 the project owner chose news only, so no social source is read. The findings are kept in case X is reconsidered.
+
+- **Reddit: closed.** Press reports say new API requests [stopped](https://ppc.land/reddit-to-halt-public-data-api-access-in-march-2027-as-14-000-apps-register/) on 2026-10-31 and that [RSS ended on 2026-11-13 and the public API ends in March 2027](https://techcrunch.com/2026/09/30/reddit-is-killing-rss-feeds-ending-public-api-access-because-of-ai-bots/). Requests agree: RSS answers 404, and `robots.txt` disallows every path.
+- **X: paid.** [Pricing](https://docs.x.com/x-api/getting-started/pricing.md) is $0.005 per post read, so 100 posts a day costs about $60 up to the second round on 25 April. [Recent search](https://docs.x.com/x-api/posts/search/introduction.md), `GET /2/tweets/search/recent`, covers 7 days; it has not been called. The [Developer Agreement](https://docs.x.com/developer-terms/agreement.md) bans training foundation models on posts and does not say whether showing them to outside models is allowed. Ask X before paying.
+- **Bluesky: too narrow**, in the project owner's judgement. Its public search API is free and worked without a key.
+
+Social posts often quote Polymarket prices, so any future social reader must apply the [betting filter](#news-source).
 
 ## Data schema
 

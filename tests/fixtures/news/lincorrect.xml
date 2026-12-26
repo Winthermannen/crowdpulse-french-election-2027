@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>L&#039;Incorrect</title>
+	<atom:link href="https://lincorrect.org/feed/" rel="self" type="application/rss+xml" />
+	<link>https://lincorrect.org/</link>
+	<description>Magazine de droite politique et culturel</description>
+	<lastBuildDate>Wed, 23 Dec 2026 08:15:08 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.2</generator>
+
+<image>
+	<url>https://lincorrect.org/wp-content/uploads/2017/09/favicon.png</url>
+	<title>L&#039;Incorrect</title>
+	<link>https://lincorrect.org/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>« Crystal Lake » de Brad Kane : un coup de couteau dans l’eau</title>
+		<link>https://lincorrect.org/crystal-lake-brad-kane-critique/</link>
+		
+		<dc:creator><![CDATA[Marc Obregon]]></dc:creator>
+		<pubDate>Sat, 26 Dec 2026 08:00:36 +0000</pubDate>
+				<category><![CDATA[Culture]]></category>
+		<category><![CDATA[Série]]></category>
+		<category><![CDATA[Abonné]]></category>
+		<guid isPermaLink="false">https://lincorrect.org/?p=282904</guid>
+
+					<description><![CDATA[<p>Les années 80 n’en finissent pas de mourir, et avec elles le cadavre d’une culture pop qu’Hollywood a entrepris de disséquer à l’infini, pressé de traire la vache aux yeux d’or de la nostalgie, avant que la génération des actuels quadras ne cesse de s’y intéresser pour se tourner vers les conventions obsèques… Le cinéma [&#8230;]</p>
+<p>L’article <a href="https://lincorrect.org/crystal-lake-brad-kane-critique/">« Crystal Lake » de Brad Kane : un coup de couteau dans l’eau</a> est apparu en premier sur <a href="https://lincorrect.org">L&#039;Incorrect</a>.</p>
+]]></description>
+		
+		
+		
+		<type>web</type> <accessPermission>editorSubscribers</accessPermission>	</item>
+<item>
+		<title>Sud-Liban : l’appel à l’aide des chrétiens</title>
+		<link>https://lincorrect.org/sud-liban-lappel-a-laide-des-chretiens/</link>
+		
+		<dc:creator><![CDATA[Jean Vallier de SOS Chrétiens d'Orient]]></dc:creator>
+		<pubDate>Thu, 24 Dec 2026 08:00:13 +0000</pubDate>
+				<category><![CDATA[Monde]]></category>
+		<category><![CDATA[Abonné]]></category>
+		<guid isPermaLink="false">https://lincorrect.org/?p=283092</guid>
+
+					<description><![CDATA[<p>« Cet appel n’est pas seulement un ensemble de revendications matérielles, mais le cri d’hommes et de femmes qui craignent pour l’avenir de leurs villages, pour le sort de leurs familles et pour le droit de leurs enfants à vivre là où ont vécu leurs pères et grands-pères. » C’est par ces mots que Monseigneur Georges Iskandar, [&#8230;]</p>
+<p>L’article <a href="https://lincorrect.org/sud-liban-lappel-a-laide-des-chretiens/">Sud-Liban : l’appel à l’aide des chrétiens</a> est apparu en premier sur <a href="https://lincorrect.org">L&#039;Incorrect</a>.</p>
+]]></description>
+		
+		
+		
+		<type>web</type> <accessPermission>editorSubscribers</accessPermission>	</item>
+	</channel>
+</rss>

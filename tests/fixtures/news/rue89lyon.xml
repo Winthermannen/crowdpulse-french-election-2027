@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Rue89 Lyon</title>
+	<atom:link href="https://www.rue89lyon.fr/feed/" rel="self" type="application/rss+xml" />
+	<link>https://www.rue89lyon.fr/</link>
+	<description>Actualités, enquêtes à Lyon et dans la région</description>
+	<lastBuildDate>Fri, 25 Dec 2026 00:12:45 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.5</generator>
+<site xmlns="com-wordpress:feed-additions:1">141869418</site>	<item>
+		<title>À quoi ont servi les enquêtes de Rue89Lyon en 2026 ?</title>
+		<link>https://www.rue89lyon.fr/2026/12/26/impact-enquetes-rue89lyon-2026/</link>
+					<comments>https://www.rue89lyon.fr/2026/12/26/impact-enquetes-rue89lyon-2026/#respond</comments>
+		
+		<dc:creator><![CDATA[Solène Guili]]></dc:creator>
+		<pubDate>Sat, 26 Dec 2026 05:00:00 +0000</pubDate>
+				<category><![CDATA[Analyse]]></category>
+		<category><![CDATA[Extrême-droite]]></category>
+		<category><![CDATA[Justice]]></category>
+		<category><![CDATA[Lyon]]></category>
+		<category><![CDATA[Politique]]></category>
+		<category><![CDATA[Société]]></category>
+		<guid isPermaLink="false">https://www.rue89lyon.fr/?p=261524</guid>
+
+					<description><![CDATA[<p><a href="https://www.rue89lyon.fr">Rue89 Lyon</a></p>
+<p>[Ephémérides] En 2026, la petite équipe de Rue89Lyon a publié plusieurs centaines d'articles. En cette fin d'année, il est temps de revenir sur l'impact qu'ont pu avoir nos enquêtes, reportages et révélations.</p>
+<p><a href="https://www.rue89lyon.fr/2026/12/26/impact-enquetes-rue89lyon-2026/">À quoi ont servi les enquêtes de Rue89Lyon en 2026 ?</a></p>
+]]></description>
+		
+					<wfw:commentRss>https://www.rue89lyon.fr/2026/12/26/impact-enquetes-rue89lyon-2026/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">261524</post-id>	</item>
+<item>
+		<title>Rue Grenette, métro E : 10 débats lyonnais pour animer vos fêtes de fin d&#8217;année</title>
+		<link>https://www.rue89lyon.fr/2026/12/24/rue-grenette-10-debats-lyonnais/</link>
+					<comments>https://www.rue89lyon.fr/2026/12/24/rue-grenette-10-debats-lyonnais/#comments</comments>
+		
+		<dc:creator><![CDATA[Elian Delacôte]]></dc:creator>
+		<pubDate>Thu, 24 Dec 2026 05:00:00 +0000</pubDate>
+				<category><![CDATA[Analyse]]></category>
+		<category><![CDATA[17 octobre]]></category>
+		<category><![CDATA[Manifestation]]></category>
+		<category><![CDATA[métro E]]></category>
+		<category><![CDATA[Métropole de Lyon]]></category>
+		<category><![CDATA[Politique]]></category>
+		<category><![CDATA[Transports]]></category>
+		<guid isPermaLink="false">https://www.rue89lyon.fr/?p=261506</guid>
+
+					<description><![CDATA[<p><a href="https://www.rue89lyon.fr">Rue89 Lyon</a></p>
+<p>[Ephémérides] Avec les élections municipales et métropolitaines, qui ont provoqué une cohabitation impossible à Lyon, l'année 2026 a été riche en polémiques. À l'heure du bilan, nous vous proposons dix articles pour alimenter vos débats familiaux durant les fêtes.</p>
+<p><a href="https://www.rue89lyon.fr/2026/12/24/rue-grenette-10-debats-lyonnais/">Rue Grenette, métro E : 10 débats lyonnais pour animer vos fêtes de fin d&rsquo;année</a></p>
+]]></description>
+		
+					<wfw:commentRss>https://www.rue89lyon.fr/2026/12/24/rue-grenette-10-debats-lyonnais/feed/</wfw:commentRss>
+			<slash:comments>1</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">261506</post-id>	</item>
+<item>
+		<title>TCL : sans réponse aux revendications, la grève des métros se poursuit à Lyon</title>
+		<link>https://www.rue89lyon.fr/2026/12/18/tcl-faute-reponse-revendications-syndicats-greve-metros-poursuit/</link>
+					<comments>https://www.rue89lyon.fr/2026/12/18/tcl-faute-reponse-revendications-syndicats-greve-metros-poursuit/#respond</comments>
+		
+		<dc:creator><![CDATA[Méline Pulliat]]></dc:creator>
+		<pubDate>Fri, 18 Dec 2026 17:42:17 +0000</pubDate>
+				<category><![CDATA[Actualité]]></category>
+		<category><![CDATA[Grève]]></category>
+		<category><![CDATA[Lyon]]></category>
+		<category><![CDATA[Métropole de Lyon]]></category>
+		<category><![CDATA[Mouvement social]]></category>
+		<category><![CDATA[Sytral]]></category>
+		<category><![CDATA[TCL]]></category>
+		<category><![CDATA[Véronique Sarselli]]></category>
+		<guid isPermaLink="false">https://www.rue89lyon.fr/?p=261662</guid>
+
+					<description><![CDATA[<p><a href="https://www.rue89lyon.fr">Rue89 Lyon</a></p>
+<p>La grève des TCL, concernant surtout les métros, va se poursuivre jusqu'au 31 décembre. La CGT Mode lourd regrette "une situation de blocage" créée par l'absence de réponse de Sytral et de la RATP aux demandes d'augmentation de salaires. Le mouvement pourrait se poursuivre en 2027.</p>
+<p><a href="https://www.rue89lyon.fr/2026/12/18/tcl-faute-reponse-revendications-syndicats-greve-metros-poursuit/">TCL : sans réponse aux revendications, la grève des métros se poursuit à Lyon</a></p>
+]]></description>
+		
+					<wfw:commentRss>https://www.rue89lyon.fr/2026/12/18/tcl-faute-reponse-revendications-syndicats-greve-metros-poursuit/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">261662</post-id>	</item>
+	</channel>
+</rss>

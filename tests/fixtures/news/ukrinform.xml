@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0" xmlns:feedburner="http://rssnamespace.org/feedburner/ext/1.0">
+    <channel>
+        <title>Dernières infos</title>
+        <link>https://www.ukrinform.fr/block-lastnews</link>
+        <description>Dernières infos</description>
+        <language>fr</language>
+        <image>
+            <title>Dernières infos</title>
+            <link>https://www.ukrinform.fr/block-lastnews</link>
+            <url>https://www.ukrinform.fr/img/logo.png</url>
+        </image>
+
+        
+        <item>
+            <guid isPermaLink="false">4199165</guid>
+            <title><![CDATA[Les forces ukrainiennes ont détruit un poste de commandement de drones et des répéteurs du réseau MESH russe]]></title>
+            <link>https://www.ukrinform.fr/rubric-ato/4199165-les-forces-ukrainiennes-ont-detruit-un-poste-de-commandement-de-drones-et-des-repeteurs-du-reseau-mesh-russe.html</link>
+            <enclosure url="https://static.ukrinform.com/photos/2026_08/thumb_files/630_360_1786205585-323.jpg" length="1" type="image/jpeg"></enclosure>
+            <description><![CDATA[Dans la nuit du 25 au 26 décembre, les forces de défense ukrainiennes ont frappé des répéteurs du réseau MESH dans la région de Briansk, en Russie, ainsi qu’un poste de commandement des drones de l’armée russe situé dans la partie temporairement occupée de la région de Kherson.]]></description>
+            <pubDate>Sat, 26 Dec 2026 17:44:00 +0200</pubDate>
+            <category><![CDATA[Guerre]]></category>
+        </item>
+<item>
+            <guid isPermaLink="false">4199139</guid>
+            <title><![CDATA[Zelensky : Depuis hier, la Russie a lancé 11 missiles balistiques contre l’Ukraine et prépare une attaque massive pour les derniers jours de l’année ]]></title>
+            <link>https://www.ukrinform.fr/rubric-ato/4199139-zelensky-depuis-hier-la-russie-a-lance-11-missiles-balistiques-contre-lukraine-et-prepare-une-attaque-massive-pour-les-derniers-jours-de-lannee.html</link>
+            <enclosure url="https://static.ukrinform.com/photos/2026_12/thumb_files/630_360_1798287764-4080.jpeg" length="1" type="image/jpeg"></enclosure>
+            <description><![CDATA[Depuis hier, les forces russes ont lancé 11 missiles balistiques contre l’Ukraine et préparent une nouvelle attaque massive pour les derniers jours de l’année.]]></description>
+            <pubDate>Sat, 26 Dec 2026 17:05:00 +0200</pubDate>
+            <category><![CDATA[Guerre]]></category>
+        </item>
+<item>
+            <guid isPermaLink="false">4198842</guid>
+            <title><![CDATA[L’Ukraine prolonge jusqu’à fin 2027 l’interdiction d’importer des marchandises en provenance de Russie]]></title>
+            <link>https://www.ukrinform.fr/rubric-ato/4198842-lukraine-prolonge-jusqua-fin-2027-linterdiction-dimporter-des-marchandises-en-provenance-de-russie.html</link>
+            <enclosure url="https://static.ukrinform.com/photos/2025_11/thumb_files/630_360_1763644685-306.jpg" length="1" type="image/jpeg"></enclosure>
+            <description><![CDATA[Le Conseil des ministres de l’Ukraine a prolongé d’un an, jusqu’au 31 décembre 2027 inclus, l’interdiction d’importer en Ukraine des marchandises originaires de la Fédération de Russie.]]></description>
+            <pubDate>Fri, 25 Dec 2026 12:35:00 +0200</pubDate>
+            <category><![CDATA[Guerre]]></category>
+        </item>
+        
+    </channel>
+</rss>

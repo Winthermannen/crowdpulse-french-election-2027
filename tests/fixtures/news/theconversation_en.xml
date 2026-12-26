@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xml:lang="en" xmlns="http://www.w3.org/2005/Atom" xmlns:foaf="http://xmlns.com/foaf/0.1/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+  <id>tag:theconversation.com,2011:/global/articles</id>
+  <link rel="alternate" type="text/html" href="https://theconversation.com"/>
+  <link rel="self" type="application/atom+xml" href="https://theconversation.com/global/articles.atom"/>
+  <title>The Conversation – Articles (GLOBAL)</title>
+  <updated>2026-12-23T16:05:31Z</updated>
+  <entry>
+    <id>tag:theconversation.com,2011:article/299351</id>
+    <published>2026-12-23T16:05:31Z</published>
+    <updated>2026-12-23T16:05:31Z</updated>
+    <link rel="alternate" type="text/html" href="https://theconversation.com/why-we-cant-get-enough-of-dystopian-stories-299351"/>
+    <title>Why we can’t get enough of dystopian stories</title>
+    
+    <summary>Today on The Conversation Weekly, we ask why we’re so drawn to fictional dystopias when the real world already feels increasingly bleak.</summary>
+    <author>
+      <name>Gemma Ware, Head of Audio, The Conversation UK, The Conversation</name>
+      <foaf:homepage rdf:resource="https://theconversation.com/uk/team#gemma-ware"/>
+    </author>
+    <rights>Licensed as Creative Commons – attribution, no derivatives.</rights>
+  </entry>
+<entry>
+    <id>tag:theconversation.com,2011:article/299109</id>
+    <published>2026-12-23T12:25:47Z</published>
+    <updated>2026-12-23T12:25:47Z</updated>
+    <link rel="alternate" type="text/html" href="https://theconversation.com/dinosaurs-the-best-of-2026-research-299109"/>
+    <title>Dinosaurs: the best of 2026 research</title>
+    
+    <summary>We’re in a golden age of palaentology.</summary>
+    <author>
+      <name>Richard Butler, Professor of Palaeobiology, University of Birmingham</name>
+      <foaf:homepage rdf:resource="https://theconversation.com/profiles/richard-butler-112638"/>
+    </author>
+    <rights>Licensed as Creative Commons – attribution, no derivatives.</rights>
+  </entry>
+<entry>
+    <id>tag:theconversation.com,2011:article/298616</id>
+    <published>2026-12-16T13:05:29Z</published>
+    <updated>2026-12-16T13:05:29Z</updated>
+    <link rel="alternate" type="text/html" href="https://theconversation.com/wheres-ai-heading-in-2027-the-trends-that-may-shape-the-year-ahead-298616"/>
+    <title>Where’s AI heading in 2027? The trends that may shape the year ahead</title>
+    
+    <summary>From smarter AI agents to rising costs and scientific breakthroughs, the technology is entering a new phase.</summary>
+    <author>
+      <name>Simon Thorne, Senior Lecturer in Computing and ​Information Systems, Cardiff Metropolitan University</name>
+      <foaf:homepage rdf:resource="https://theconversation.com/profiles/simon-thorne-1062259"/>
+    </author>
+    <rights>Licensed as Creative Commons – attribution, no derivatives.</rights>
+  </entry>
+<entry>
+    <id>tag:theconversation.com,2011:article/297261</id>
+    <published>2026-12-01T13:42:44Z</published>
+    <updated>2026-12-01T13:42:44Z</updated>
+    <link rel="alternate" type="text/html" href="https://theconversation.com/the-us-china-moon-race-has-reached-a-critical-stage-as-beijing-prepares-to-test-its-new-rocket-and-lunar-ship-297261"/>
+    <title>The US-China Moon race has reached a critical stage, as Beijing prepares to test its new rocket and ‘lunar ship’</title>
+    
+    <summary>Early 2027 will also see a critical test for one of the vehicles involved in Nasa’s lunar programme.</summary>
+    <author>
+      <name>Christopher Newman, Professor of Space Law and Policy, Northumbria University, Newcastle</name>
+      <foaf:homepage rdf:resource="https://theconversation.com/profiles/christopher-newman-522748"/>
+    </author>
+    <rights>Licensed as Creative Commons – attribution, no derivatives.</rights>
+  </entry>
+</feed>

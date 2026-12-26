@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Rue89Bordeaux</title>
+	<atom:link href="https://rue89bordeaux.com/feed/" rel="self" type="application/rss+xml" />
+	<link>https://rue89bordeaux.com/</link>
+	<description>Média local avec zéro milliardaire dedans</description>
+	<lastBuildDate>Sat, 26 Dec 2026 08:15:24 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>https://wordpress.org/?v=7.1.5</generator>
+<site xmlns="com-wordpress:feed-additions:1">63595175</site>	<item>
+		<title>Tchernoblaye manifeste ce lundi contre le projet EPR2 au Blayais, 27 ans après l’inondation de 1999</title>
+		<link>https://rue89bordeaux.com/2026/12/tchernoblaye-manifestera-contre-le-projet-epr2-au-blayais-27-ans-apres-linondation-de-1999/</link>
+					<comments>https://rue89bordeaux.com/2026/12/tchernoblaye-manifestera-contre-le-projet-epr2-au-blayais-27-ans-apres-linondation-de-1999/#respond</comments>
+		
+		<dc:creator><![CDATA[La Rédaction]]></dc:creator>
+		<pubDate>Sat, 26 Dec 2026 05:00:00 +0000</pubDate>
+				<category><![CDATA[Rendez-vous]]></category>
+		<category><![CDATA[Centrale nucléaire du Blayais]]></category>
+		<category><![CDATA[EPR2]]></category>
+		<category><![CDATA[Manifestations]]></category>
+		<guid isPermaLink="false">https://rue89bordeaux.com/?p=187648</guid>
+
+					<description><![CDATA[<p>L’association antinucléaire appelle à un rassemblement ce lundi 28 décembre à 10h30 devant la centrale nucléaire du Blayais. Elle entend profiter de la date anniversaire de l’inondation du site, en 1999, pour dénoncer le projet d’implantation de deux nouveaux réacteurs EPR2 et réclamer la fermeture des quatre unités actuelles.</p>
+<p>The post <a href="https://rue89bordeaux.com/2026/12/tchernoblaye-manifestera-contre-le-projet-epr2-au-blayais-27-ans-apres-linondation-de-1999/">Tchernoblaye manifeste ce lundi contre le projet EPR2 au Blayais, 27 ans après l’inondation de 1999</a> appeared first on <a href="https://rue89bordeaux.com">Rue89Bordeaux</a>.</p>
+]]></description>
+		
+					<wfw:commentRss>https://rue89bordeaux.com/2026/12/tchernoblaye-manifestera-contre-le-projet-epr2-au-blayais-27-ans-apres-linondation-de-1999/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">187648</post-id>	</item>
+<item>
+		<title>Hébergement d’urgence en Gironde : une association alerte sur les nouvelles règles du 115</title>
+		<link>https://rue89bordeaux.com/2026/12/hebergement-durgence-en-gironde-une-association-alerte-sur-les-nouvelles-regles-du-115/</link>
+					<comments>https://rue89bordeaux.com/2026/12/hebergement-durgence-en-gironde-une-association-alerte-sur-les-nouvelles-regles-du-115/#respond</comments>
+		
+		<dc:creator><![CDATA[Walid Salem]]></dc:creator>
+		<pubDate>Sat, 26 Dec 2026 05:00:00 +0000</pubDate>
+				<category><![CDATA[Polémique]]></category>
+		<category><![CDATA[Hébergement d'urgence]]></category>
+		<category><![CDATA[Préfecture de la Gironde]]></category>
+		<category><![CDATA[Sans toit ni loi]]></category>
+		<guid isPermaLink="false">https://rue89bordeaux.com/?p=187646</guid>
+
+					<description><![CDATA[<p>Depuis le 14 décembre 2026, les demandes au 115 en Gironde restent valables sept jours, sans qu’il soit nécessaire de rappeler quotidiennement. Une nouvelle règle que le Collectif d’action des sans-abri de Gironde (CASA 33), porteur de l’initiative Bigup en faveur d’un logement pérenne, dénonce dans une lettre ouverte. L’association réclame davantage de relogements et une politique permettant aux personnes sans domicile de sortir durablement de la rue.</p>
+<p>The post <a href="https://rue89bordeaux.com/2026/12/hebergement-durgence-en-gironde-une-association-alerte-sur-les-nouvelles-regles-du-115/">Hébergement d’urgence en Gironde : une association alerte sur les nouvelles règles du 115</a> appeared first on <a href="https://rue89bordeaux.com">Rue89Bordeaux</a>.</p>
+]]></description>
+		
+					<wfw:commentRss>https://rue89bordeaux.com/2026/12/hebergement-durgence-en-gironde-une-association-alerte-sur-les-nouvelles-regles-du-115/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">187646</post-id>	</item>
+	</channel>
+</rss>

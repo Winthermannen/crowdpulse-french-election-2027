@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	>
+
+<channel>
+	<title>Debout La France</title>
+	<atom:link href="https://www.debout-la-france.fr/feed/" rel="self" type="application/rss+xml" />
+	<link>https://www.debout-la-france.fr/</link>
+	<description></description>
+	<lastBuildDate>Sun, 20 Dec 2026 08:59:29 +0000</lastBuildDate>
+	<language>fr-FR</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	
+
+<image>
+	<url>https://www.debout-la-france.fr/wp-content/uploads/2022/11/cropped-favicon-DLF-150x150.png</url>
+	<title>Debout La France</title>
+	<link>https://www.debout-la-france.fr/</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>Soignants suspendus : la décision de la CEDH confirme l’urgence de sortir des instances supranationales.</title>
+		<link>https://www.debout-la-france.fr/actualite/soignants-suspendus-la-decision-de-la-cedh-confirme-lurgence-de-sortir-des-instances-supranationales/</link>
+		
+		<dc:creator><![CDATA[Véronique Rogez]]></dc:creator>
+		<pubDate>Sun, 20 Dec 2026 08:59:29 +0000</pubDate>
+				<category><![CDATA[Actualités]]></category>
+		<guid isPermaLink="false">https://www.debout-la-france.fr/?p=68326</guid>
+
+					<description><![CDATA[<p>À la suite de l’arrêt rendu le 19 novembre 2026 par la Cour européenne des droits de l’homme (CEDH) validant la suspension sans rémunération des professionnels de santé non vaccinés,&#8230;</p>
+<p>L’article <a href="https://www.debout-la-france.fr/actualite/soignants-suspendus-la-decision-de-la-cedh-confirme-lurgence-de-sortir-des-instances-supranationales/">Soignants suspendus : la décision de la CEDH confirme l’urgence de sortir des instances supranationales.</a> est apparu en premier sur <a href="https://www.debout-la-france.fr">Debout La France</a>.</p>
+]]></description>
+										
+					
+		
+		
+			</item>
+<item>
+		<title>Ukraine : La France joue-t-elle avec le feu ?</title>
+		<link>https://www.debout-la-france.fr/actualite/ukraine-la-france-joue-t-elle-avec-le-feu/</link>
+		
+		<dc:creator><![CDATA[Ghislain Tissot]]></dc:creator>
+		<pubDate>Tue, 15 Dec 2026 16:59:01 +0000</pubDate>
+				<category><![CDATA[Actualités]]></category>
+		<category><![CDATA[Conflit en Ukraine]]></category>
+		<category><![CDATA[presence militaire française]]></category>
+		<guid isPermaLink="false">https://www.debout-la-france.fr/?p=68293</guid>
+
+					<description><![CDATA[<p>En renforçant sa présence militaire en Ukraine, Paris avance sur une ligne de crête. La frontière entre assistance militaire et participation à la guerre existe en droit international. Mais jusqu&#8217;où&#8230;</p>
+<p>L’article <a href="https://www.debout-la-france.fr/actualite/ukraine-la-france-joue-t-elle-avec-le-feu/">Ukraine : La France joue-t-elle avec le feu ?</a> est apparu en premier sur <a href="https://www.debout-la-france.fr">Debout La France</a>.</p>
+]]></description>
+										
+					
+		
+		
+			</item>
+	</channel>
+</rss>

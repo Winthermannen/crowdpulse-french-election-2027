@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xml:base="https://www.conseil-constitutionnel.fr/flux/rss.xml">
+  <channel>
+    <title>Flux RSS du Conseil constitutionnel</title>
+    <link>https://www.conseil-constitutionnel.fr/flux/rss.xml</link>
+    <description/>
+    <language>fr</language>
+    <atom:link href="https://www.conseil-constitutionnel.fr/flux/rss.xml" rel="self" type="application/rss+xml"/>
+
+    <item>
+  <title>Attribution du Prix de thèse 2026 du Conseil constitutionnel</title>
+  <link>https://www.conseil-constitutionnel.fr/actualites/attribution-du-prix-de-these-2026-du-conseil-constitutionnel</link>
+  <description>Le trentième jury d'attribution du prix de thèse du Conseil constitutionnel s'est réuni le 17 décembre 2026. Présidé par M. Richard Ferrand, Président du Conseil constitutionnel, le jury a décerné le prix de thèse du Conseil constitutionnel 2026 à M. Merwane Benrahou pour sa thèse intitulée « Le secret dans les procédures de contrôle de la constitutionnalité des lois. Étude sur le Conseil constitutionnel », soutenue devant l’Université Paris 1 Panthéon Sorbonne sous la direction de la Professeure Agnès Roblot-Troizier.</description>
+  <pubDate><time datetime="2026-12-21T11:49:54+01:00" class="datetime">Mon, 21 Dec 2026 11:49:54 +0100</time>
+</pubDate>
+  <dc:creator>Conseil constitutionnel</dc:creator>
+  <guid isPermaLink="true">https://www.conseil-constitutionnel.fr/actualites/attribution-du-prix-de-these-2026-du-conseil-constitutionnel</guid>
+  </item>
+<item>
+  <title>Appel à candidature pour le Prix de thèse 2027 du Conseil constitutionnel</title>
+  <link>https://www.conseil-constitutionnel.fr/actualites/appel-a-candidature-pour-le-prix-de-these-2027-du-conseil-constitutionnel</link>
+  <description>Créé en 1997, le prix de thèse du Conseil constitutionnel, qui fête cette année son 30ᵉ anniversaire, est l’un des plus anciens prix décernés par une institution publique.</description>
+  <pubDate><time datetime="2026-12-21T09:22:55+01:00" class="datetime">Mon, 21 Dec 2026 09:22:55 +0100</time>
+</pubDate>
+  <dc:creator>Conseil constitutionnel</dc:creator>
+  <guid isPermaLink="true">https://www.conseil-constitutionnel.fr/actualites/appel-a-candidature-pour-le-prix-de-these-2027-du-conseil-constitutionnel</guid>
+  </item>
+<item>
+  <title>Ouverture de la 17e édition du Concours Georges Vedel de la meilleure plaidoirie de QPC</title>
+  <link>https://www.conseil-constitutionnel.fr/actualites/ouverture-de-la-17e-edition-du-concours-georges-vedel-de-la-meilleure-plaidoirie-de-qpc</link>
+  <description>Organisé sous le haut patronage du Conseil constitutionnel par le Professeur Dominique Rousseau, en partenariat avec l’Association française de droit constitutionnel, le Concours Vedel vise à récompenser les deux meilleures plaidoiries, l'une en défense, l'autre en demande, sur une question prioritaire de constitutionnalité.</description>
+  <pubDate><time datetime="2026-12-18T14:34:52+01:00" class="datetime">Fri, 18 Dec 2026 14:34:52 +0100</time>
+</pubDate>
+  <dc:creator>Conseil constitutionnel</dc:creator>
+  <guid isPermaLink="true">https://www.conseil-constitutionnel.fr/actualites/ouverture-de-la-17e-edition-du-concours-georges-vedel-de-la-meilleure-plaidoirie-de-qpc</guid>
+  </item>
+  </channel>
+</rss>

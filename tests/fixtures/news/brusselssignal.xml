@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	xmlns:media="http://search.yahoo.com/mrss/">
+
+<channel>
+	<title>Brussels Signal</title>
+	<atom:link href="https://brusselssignal.eu/feed/" rel="self" type="application/rss+xml" />
+	<link>https://brusselssignal.eu</link>
+	<description>Shaking up the status quo with news and commentary from the European Union&#039;s capital</description>
+	<lastBuildDate>Thu, 24 Dec 2026 17:49:51 +0000</lastBuildDate>
+	<language>en-GB</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	
+
+<image>
+	<url>https://brusselssignal.eu/content/uploads/2023/02/cropped-site-icon-60x60.png</url>
+	<title>Brussels Signal</title>
+	<link>https://brusselssignal.eu</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+	<item>
+		<title>UK plan to abolish House of Lords splits Labour</title>
+		<link>https://brusselssignal.eu/2026/12/uk-plan-to-abolish-house-of-lords-splits-labour/</link>
+		
+		<dc:creator><![CDATA[Brussels Signal]]></dc:creator>
+		<pubDate>Thu, 24 Dec 2026 13:14:39 +0000</pubDate>
+				<category><![CDATA[Politics]]></category>
+		<category><![CDATA[World]]></category>
+		<category><![CDATA[Andy Burnham]]></category>
+		<category><![CDATA[House of Lords]]></category>
+		<guid isPermaLink="false">https://brusselssignal.eu/?p=121542</guid>
+
+					<description><![CDATA[Governing party peers and MPs have questioned the timetable, the lack of detail and the voting method behind a proposed Senate.
+<p><a href="https://brusselssignal.eu/2026/12/uk-plan-to-abolish-house-of-lords-splits-labour/" rel="nofollow">Source</a></p>]]></description>
+		
+		
+		
+		<media:content medium="image" url="https://brusselssignal.eu/content/uploads/2026/11/Why-Britains-return-to-the-EU-would-strengthen-Europes-defence-industry.webp" width="1000" height="703" />	</item>
+<item>
+		<title>Trump hails Russia-Ukraine Christmas truce as &#8216;important step&#8217; towards peace</title>
+		<link>https://brusselssignal.eu/2026/12/trump-hails-russia-ukraine-christmas-truce-as-important-step-towards-peace/</link>
+		
+		<dc:creator><![CDATA[Brussels Signal]]></dc:creator>
+		<pubDate>Thu, 24 Dec 2026 12:04:51 +0000</pubDate>
+				<category><![CDATA[Defence]]></category>
+		<category><![CDATA[World]]></category>
+		<category><![CDATA[Donald Trump]]></category>
+		<category><![CDATA[Vladimir Putin]]></category>
+		<category><![CDATA[Volodymyr Zelensky]]></category>
+		<guid isPermaLink="false">https://brusselssignal.eu/?p=121550</guid>
+
+					<description><![CDATA[The first of three US-brokered holiday pauses has taken effect hours after Russian strikes killed at least 20 people, with Moscow and Kyiv both warning they would answer any breach.
+<p><a href="https://brusselssignal.eu/2026/12/trump-hails-russia-ukraine-christmas-truce-as-important-step-towards-peace/" rel="nofollow">Source</a></p>]]></description>
+		
+		
+		
+		<media:content medium="image" url="https://brusselssignal.eu/content/uploads/2026/12/Trump-hails-Russia-Ukraine-Christmas-truce-as-important-step-towards-peace.webp" width="1000" height="667" />	</item>
+	</channel>
+</rss>

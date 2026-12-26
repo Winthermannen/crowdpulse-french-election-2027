@@ -1,0 +1,103 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title>Blast - Le souffle de l’info</title>
+    <link>https://blast-info.fr</link>
+    <description>Blast est un site de presse en ligne d’information générale et une web tv créé par le journaliste Denis Robert. Média libre et indépendant, affranchi de toute pression industrielle ou financière, Blast fait du journalisme sans complaisance avec aucun pouvoir.</description>
+    <atom:link href="https://api.blast-info.fr/rss.xml" rel="self" type="application/rss+xml"/>
+    <image>
+      <url>https://api.blast-info.fr/static/logo-blast-black.png</url>
+      <title>Blast - Le souffle de l’info</title>
+      <link>https://blast-info.fr</link>
+    </image>
+    <language>fr</language>
+    <lastBuildDate>Sat, 26 Dec 2026 16:02:00 +0000</lastBuildDate>
+    <item>
+      <title>Cher Père Noël – Boxing Day #108</title>
+      <link>https://www.blast-info.fr/articles/2026/cher-pere-noel-boxing-day-108-PUNw-5aYRm2k6BGPo4tQ9A</link>
+      <guid isPermaLink="true">https://www.blast-info.fr/articles/2026/cher-pere-noel-boxing-day-108-PUNw-5aYRm2k6BGPo4tQ9A</guid>
+      <category domain="https://www.blast-info.fr/tags/extreme-droite-KIJAiHONRTeTaT7QDKAwFg">Extrême droite</category>
+      <category domain="https://www.blast-info.fr/tags/macronisme-v8bOvqI7S7ynWADrGh64bA">Macronisme</category>
+      <category domain="https://www.blast-info.fr/tags/medias-ZFoRKoOeRQWTwzK9eEPdUQ">Médias</category>
+      <category domain="https://www.blast-info.fr/tags/vacances-sCEYYxr7QD-biE8Wr_AGKw">Vacances</category>
+      <pubDate>Sat, 26 Dec 2026 16:00:00 +0000</pubDate>
+      <media:group>
+        <media:content url="https://static.blast-info.fr/stories/2026/thumb_story_list-cher-pere-noel-boxing-day-108-PUNw-5aYRm2k6BGPo4tQ9A.webp" height="152" width="270"/>
+      </media:group>
+    </item>
+<item>
+      <title>« Le Jouet » de Francis Veber : un bon film de Noël sur la soumission salariale</title>
+      <link>https://www.blast-info.fr/articles/2026/le-jouet-de-francis-veber-un-bon-film-de-noel-sur-la-soumission-salariale-8rgFL3obQn6PtvoEShEE_g</link>
+      <description>Le 8 décembre 1976 sortait sur les écrans français une comédie dans laquelle un milliardaire, propriétaire d’un journal, offrait un journaliste à son fils en guise de cadeau. Déjà bien plus malaisant que drôle à l’époque, « Le Jouet » est devenu, à…</description>
+      <guid isPermaLink="true">https://www.blast-info.fr/articles/2026/le-jouet-de-francis-veber-un-bon-film-de-noel-sur-la-soumission-salariale-8rgFL3obQn6PtvoEShEE_g</guid>
+      <category domain="https://www.blast-info.fr/tags/cinema-U9oiLCNPRdOuvTR2feSAdw">Cinéma</category>
+      <category domain="https://www.blast-info.fr/tags/etat-DNZklL55SGyzsi8MM9wgbQ">État</category>
+      <category domain="https://www.blast-info.fr/tags/medias-ZFoRKoOeRQWTwzK9eEPdUQ">Médias</category>
+      <category domain="https://www.blast-info.fr/tags/television-5T_Fy3z8RN2vbDnJZSyW8A">Télévision</category>
+      <pubDate>Fri, 25 Dec 2026 15:00:00 +0000</pubDate>
+      <media:group>
+        <media:content url="https://static.blast-info.fr/stories/2026/thumb_story_list-le-jouet-de-francis-veber-un-bon-film-de-noel-sur-la-soumission-salariale-8rgFL3obQn6PtvoEShEE_g.webp" height="152" width="270"/>
+      </media:group>
+    </item>
+<item>
+      <title>Deadmocratie #3 – Comment l’Arcom restreint la démocratie au nom du « pluralisme »</title>
+      <link>https://www.blast-info.fr/articles/2026/deadmocratie-3-comment-larcom-restreint-la-democratie-au-nom-du-pluralisme-HqOhf_baRUKMKDeIfloT6w</link>
+      <description>Blast publie une série d’articles rédigés par un visiteur venu de loin qui a choisi, à l’occasion d’un séjour sur Terre, de s’intéresser à la France. Il porte un regard intrigué, amusé et parfois affligé sur la campagne présidentielle et sur l’élection à…</description>
+      <guid isPermaLink="true">https://www.blast-info.fr/articles/2026/deadmocratie-3-comment-larcom-restreint-la-democratie-au-nom-du-pluralisme-HqOhf_baRUKMKDeIfloT6w</guid>
+      <category domain="https://www.blast-info.fr/tags/arcom-T_4lA_N9RLaGRjYzA6ohbg">Arcom</category>
+      <category domain="https://www.blast-info.fr/tags/democratie-Ubbzmu72S8itSZTCXsyFUg">Démocratie</category>
+      <category domain="https://www.blast-info.fr/tags/medias-ZFoRKoOeRQWTwzK9eEPdUQ">Médias</category>
+      <category domain="https://www.blast-info.fr/tags/presidentielle-2027-TmDrvTpdTyqNXEoffWo_mA">Présidentielle 2027</category>
+      <category domain="https://www.blast-info.fr/tags/television-5T_Fy3z8RN2vbDnJZSyW8A">Télévision</category>
+      <pubDate>Thu, 24 Dec 2026 17:00:00 +0000</pubDate>
+      <media:group>
+        <media:content url="https://static.blast-info.fr/stories/2026/thumb_story_list-deadmocratie-3-comment-larcom-restreint-la-democratie-au-nom-du-pluralisme-HqOhf_baRUKMKDeIfloT6w.webp" height="152" width="270"/>
+      </media:group>
+    </item>
+<item>
+      <title>Présidentielle 2027 : un emprunt populaire pour échapper au chantage des banques</title>
+      <link>https://www.blast-info.fr/articles/2026/presidentielle-2027-un-emprunt-populaire-pour-echapper-au-chantage-des-banques-tpSl7CvqS-iAScQiElrAig</link>
+      <description>Bien qu’encore incertaine, la victoire d'une gauche en rupture avec le néolibéralisme apparaît aujourd’hui comme une vraie possibilité. Si elle advient, elle devra faire face à la résistance des banques et des marchés financiers, et donc trouver d'autres…</description>
+      <guid isPermaLink="true">https://www.blast-info.fr/articles/2026/presidentielle-2027-un-emprunt-populaire-pour-echapper-au-chantage-des-banques-tpSl7CvqS-iAScQiElrAig</guid>
+      <category domain="https://www.blast-info.fr/tags/capitalisme-In6mkUbfRvuE20xuF4uG1g">Capitalisme</category>
+      <category domain="https://www.blast-info.fr/tags/etat-DNZklL55SGyzsi8MM9wgbQ">État</category>
+      <category domain="https://www.blast-info.fr/tags/lfi-Paw1VK8qSIaqDtec3yWUDQ">LFI</category>
+      <category domain="https://www.blast-info.fr/tags/marches-FobLuc2QTR2O7cOnyN806Q">Marchés</category>
+      <category domain="https://www.blast-info.fr/tags/presidentielle-2027-TmDrvTpdTyqNXEoffWo_mA">Présidentielle 2027</category>
+      <pubDate>Mon, 21 Dec 2026 08:00:00 +0000</pubDate>
+      <media:group>
+        <media:content url="https://static.blast-info.fr/stories/2026/thumb_story_list-presidentielle-2027-un-emprunt-populaire-pour-echapper-au-chantage-des-banques-tpSl7CvqS-iAScQiElrAig.webp" height="152" width="270"/>
+      </media:group>
+    </item>
+<item>
+      <title>Les erreurs économiques de Lisnard, par Gabriel Zucman</title>
+      <link>https://www.blast-info.fr/articles/2026/les-erreurs-economiques-de-lisnard-par-gabriel-zucman-YRo6eA6JTtSgxXbv_EMWbg</link>
+      <description>Découper l'État à la tronçonneuse, façon Milei en Argentine : voilà la promesse grandiloquente de David Lisnard, qui veut réduire les dépenses publiques de 200 milliards d'euros par an d'ici la fin de son quinquennat. L'économiste Gabriel Zucman démonte,…</description>
+      <guid isPermaLink="true">https://www.blast-info.fr/articles/2026/les-erreurs-economiques-de-lisnard-par-gabriel-zucman-YRo6eA6JTtSgxXbv_EMWbg</guid>
+      <category domain="https://www.blast-info.fr/tags/budget-S3hVfFL0RiCVLIRdBqOgoA">Budget</category>
+      <category domain="https://www.blast-info.fr/tags/droite-vA60VC0oS5S-KxV26pHogA">Droite</category>
+      <category domain="https://www.blast-info.fr/tags/extreme-droite-KIJAiHONRTeTaT7QDKAwFg">Extrême droite</category>
+      <category domain="https://www.blast-info.fr/tags/neoliberalisme-T5QRC_SET3-JyOY-AL8ilg">Néoliberalisme</category>
+      <category domain="https://www.blast-info.fr/tags/presidentielle-2027-TmDrvTpdTyqNXEoffWo_mA">Présidentielle 2027</category>
+      <pubDate>Tue, 15 Dec 2026 16:30:00 +0000</pubDate>
+      <media:group>
+        <media:content url="https://static.blast-info.fr/stories/2026/thumb_story_list-les-erreurs-economiques-de-lisnard-par-gabriel-zucman-YRo6eA6JTtSgxXbv_EMWbg.webp" height="152" width="270"/>
+      </media:group>
+    </item>
+<item>
+      <title>David Lisnard, une campagne sous influence israélienne</title>
+      <link>https://www.blast-info.fr/articles/2026/david-lisnard-une-campagne-sous-influence-israelienne-8qlG6wi2TYeZySdoSTT8-Q</link>
+      <description>Un lobby pro-israélien qui l'acclame, un ancien général israélien mandaté par la mairie de Cannes pour un audit sécuritaire, un publicitaire de Tel-Aviv aux commandes de sa campagne numérique : David Lisnard, candidat de la droite à l'Élysée, s'appuie sur…</description>
+      <guid isPermaLink="true">https://www.blast-info.fr/articles/2026/david-lisnard-une-campagne-sous-influence-israelienne-8qlG6wi2TYeZySdoSTT8-Q</guid>
+      <category domain="https://www.blast-info.fr/tags/droite-vA60VC0oS5S-KxV26pHogA">Droite</category>
+      <category domain="https://www.blast-info.fr/tags/israel-XFP38ZlqSq64p8t5cusWUw">Israël</category>
+      <category domain="https://www.blast-info.fr/tags/presidentielle-2027-TmDrvTpdTyqNXEoffWo_mA">Présidentielle 2027</category>
+      <category domain="https://www.blast-info.fr/tags/propagande-BNACjN0aRMmeBiky_Z68zA">Propagande</category>
+      <category domain="https://www.blast-info.fr/tags/sionnisme-ekMRCCboRZOEpXfCxFX_FQ">Sionnisme</category>
+      <pubDate>Fri, 11 Dec 2026 18:00:00 +0000</pubDate>
+      <media:group>
+        <media:content url="https://static.blast-info.fr/stories/2026/thumb_story_list-david-lisnard-une-campagne-sous-influence-israelienne-8qlG6wi2TYeZySdoSTT8-Q.webp" height="152" width="270"/>
+      </media:group>
+    </item>
+  </channel>
+</rss>

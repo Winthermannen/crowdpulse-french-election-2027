@@ -1,13 +1,17 @@
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 from html import escape
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.robotparser import RobotFileParser
 
 import pytest
 
+from fetchers.http import USER_AGENT, get_bytes
 from fetchers.news import FEEDS, NewsError, fetch_headlines
 
 FIXTURES = Path(__file__).parent / "fixtures/news"
-NOW = datetime(2026, 12, 26, 12, tzinfo=UTC)
+NOW = datetime(2026, 12, 26, 18, tzinfo=UTC)
 RECORDED = {feed.url: (FIXTURES / f"{feed.name}.xml").read_bytes() for feed in FEEDS}
 
 
@@ -33,25 +37,129 @@ def titles(get):
     return [headline.title for headline in fetch_headlines(NOW, get=get)]
 
 
-def test_returns_latest_election_headlines_newest_first():
+def from_one(name, *items):
+    """A `get` that serves these items from the named feed and nothing from the others."""
+    feeds = {feed.url: feed_of() for feed in FEEDS}
+    feeds[next(feed.url for feed in FEEDS if feed.name == name)] = feed_of(*items)
+    return lambda url: feeds[url](url)
+
+
+def test_recorded_feeds_give_the_latest_headlines_newest_first(caplog):
     headlines = fetch_headlines(NOW, get=recorded_feeds)
 
-    assert headlines[0].title == (
-        'Election présidentielle avancée d\'une semaine : "Quelle plaisanterie", '
-        "réagit Marine Tondelier"
-    )
-    assert headlines[0].source == "franceinfo"
-    assert headlines[0].published == datetime(2026, 12, 26, 10, 39, 53, tzinfo=UTC)
+    assert not caplog.records
     dates = [headline.published for headline in headlines]
     assert dates == sorted(dates, reverse=True)
-    assert {headline.source for headline in headlines} == {feed.name for feed in FEEDS}
+    # Press, broadcaster, region, abroad, party and pollster.
+    assert {"blast", "lacroix", "lcp", "tahitiinfos", "tagesschau", "lo", "elabe"} <= {
+        headline.source for headline in headlines
+    }
+
+
+@pytest.mark.parametrize("feed", FEEDS, ids=lambda feed: feed.name)
+def test_every_recorded_feed_can_be_read(feed):
+    """Most feeds have no election item on a given day, so this puts the election in each title."""
+    body = (FIXTURES / f"{feed.name}.xml").read_bytes()
+    first_title = rb"(<(?:item|entry)\b.*?<title[^>]*>)"
+    body = re.sub(first_title, rb"\1Presidentielle France ", body, flags=re.DOTALL)
+    others = feed_of()
+
+    def sources(now):
+        try:
+            headlines = fetch_headlines(now, lambda url: body if url == feed.url else others(url))
+            return {headline.source for headline in headlines}
+        except NewsError:
+            return set()
+
+    # Quiet sources last published some weeks before the recording.
+    assert any(sources(NOW - timedelta(weeks=weeks)) == {feed.name} for weeks in range(6))
+
+
+def test_reads_an_atom_feed():
+    headlines = fetch_headlines(NOW, get=recorded_feeds)
+
+    article = next(headline for headline in headlines if headline.source == "theconversation")
+    assert article.title == (
+        "Le libéralisme économique et autoritaire, ciment des électorats de droite et du RN"
+    )
+    assert article.summary.startswith("Présidentielle 2027 : une enquête révèle")
+    assert article.link == (
+        "https://theconversation.com/le-liberalisme-economique-et-autoritaire"
+        "-ciment-des-electorats-de-droite-et-du-rn-298294"
+    )
+    assert article.published == datetime(2026, 12, 21, 14, 52, 30, tzinfo=UTC)
+
+
+def test_reads_iso_dates():
+    dates = [h.published for h in fetch_headlines(NOW, get=recorded_feeds) if h.source == "lcp"]
+
+    assert dates[0] == datetime(2026, 12, 24, 7, 20, 13, tzinfo=UTC)
+
+
+def test_reads_a_feed_with_an_undeclared_namespace_prefix():
+    # As in Les Républicains' feed.
+    media = b'<media:content url="https://news.example/1.jpg" medium="image" /></item>'
+    body = feed_of(item("Présidentielle : débat"))("").replace(b"</item>", media)
+
+    assert titles(lambda url: body) == ["Présidentielle : débat"]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Les Français et les programmes présidentiels",
+        "Hollande jugé plus présidentiable que Glucksmann",
+        "Parrainages : Mélenchon franchit le cap des 550 000 signatures",
+        "La primaire de la droite et du centre divise",
+        "Intentions de vote : Le Pen en tête",
+    ],
+)
+def test_campaign_news_counts_as_election_news(title):
+    assert titles(feed_of(item(title))) == [title]
+
+
+def test_markup_that_a_feed_escaped_twice_is_removed():
+    [headline] = fetch_headlines(
+        NOW, get=feed_of(item("Présidentielle", "Un débat.&lt;!-- wp:buttons --&gt; Suite."))
+    )
+
+    assert headline.summary == "Un débat. Suite."
 
 
 def test_general_feeds_keep_only_election_items():
     kept = titles(recorded_feeds)
 
-    assert "Carnac, il y a 7 000 ans, un monde déjà connecté" not in kept
-    assert "Présidentielle française avancée d'une semaine, des réactions mitigées" in kept
+    assert "Sur France Musique, ascension et déchéance de Manon Lescaut" not in kept
+    assert "Les Polynésiens iront aux urnes plus tôt que prévu pour la présidentielle" in kept
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Präsidentschaftswahl in Frankreich vorverlegt",
+        "French presidential election brought forward by a week",
+        "France: who will win the presidency in 2027?",
+        "Las presidenciales francesas se adelantan una semana",
+        "François Hollande se met en scène avant la présidentielle en France",
+    ],
+)
+def test_foreign_outlets_contribute_french_election_news(title):
+    assert titles(from_one("rts", item(title))) == [title]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "À la veille de la présidentielle serbe, le candidat étudiant reste favori",
+        "Präsidentschaftswahl in Polen",
+        "US presidential hopefuls court Iowa",
+        "France sends frigate to the Gulf",
+    ],
+)
+def test_foreign_outlets_do_not_contribute_other_news(title):
+    get = from_one("rts", item(title), item("Présidentielle en France : débat"))
+
+    assert titles(get) == ["Présidentielle en France : débat"]
 
 
 def test_summaries_are_plain_text():
@@ -59,6 +167,25 @@ def test_summaries_are_plain_text():
 
     assert any(summaries)
     assert not [summary for summary in summaries if "<" in summary or "&nbsp;" in summary]
+
+
+def test_long_summaries_are_cut_at_a_word():
+    [headline] = fetch_headlines(NOW, get=feed_of(item("Présidentielle", "mot " * 1000)))
+
+    assert len(headline.summary) <= 300
+    assert headline.summary.endswith("mot…")
+
+
+def test_betting_talk_beyond_the_cut_still_drops_the_item():
+    leak = item("Présidentielle : Lisnard", "mot " * 1000 + "Il est à 32 % sur Polymarket.")
+
+    assert titles(feed_of(leak, item("Présidentielle : débat"))) == ["Présidentielle : débat"]
+
+
+def test_an_election_mention_beyond_the_cut_does_not_make_an_item_relevant():
+    aside = item("Un essaim de drones au Danemark", "mot " * 1000 + "avant la présidentielle")
+
+    assert titles(feed_of(aside, item("Présidentielle : débat"))) == ["Présidentielle : débat"]
 
 
 BETTING_TITLES = (FIXTURES / "betting_headlines.txt").read_text(encoding="utf-8").splitlines()
@@ -101,6 +228,51 @@ def test_betting_reference_outside_the_title_drops_the_whole_item(leak):
 
 
 @pytest.mark.parametrize(
+    "leak",
+    [
+        "Selon 𝗣𝗼𝗹𝘆𝗺𝗮𝗿𝗸𝗲𝘁, Lisnard est à 32 %.",  # bold, as seen on social media
+        "Lisnard à 32 % sur 𝘗𝘰𝘭𝘺𝘮𝘢𝘳𝘬𝘦𝘵.",
+        "Lisnard flambe sur Ｐｏｌｙｍａｒｋｅｔ.",
+        "Lisnard flambe sur Ⓟⓞⓛⓨⓜⓐⓡⓚⓔⓣ.",
+        "Lisnard flambe sur ᴘᴏʟʏᴍᴀʀᴋᴇᴛ.",
+        "Lisnard sur P\u0332o\u0332l\u0332y\u0332m\u0332a\u0332r\u0332k\u0332e\u0332t\u0332.",
+        "Lisnard flambe sur Р\u043elym\u0430rk\u0435t.",  # Cyrillic Р, о, а and е
+        "Lisnard flambe sur Poly Market.",
+        "Les 𝐛𝐨𝐨𝐤𝐦𝐚𝐤𝐞𝐫𝐬 donnent Le Pen gagnante.",
+        "Sa 𝘤𝘰𝘵𝘦 est passée à 3 contre 1.",
+        "Les 𝗺𝗮𝗿𝗰𝗵𝗲́𝘀 𝗽𝗿𝗲́𝗱𝗶𝗰𝘁𝗶𝗳𝘀 s'emballent.",
+    ],
+)
+def test_styled_or_lookalike_letters_do_not_hide_betting_talk(leak):
+    get = feed_of(item("Présidentielle : Lisnard en forme", leak), item("Présidentielle : débat"))
+
+    assert titles(get) == ["Présidentielle : débat"]
+
+
+def test_styled_letters_are_shown_as_plain_ones():
+    assert titles(feed_of(item("𝗣𝗿𝗲́𝘀𝗶𝗱𝗲𝗻𝘁𝗶𝗲𝗹𝗹𝗲 𝟮𝟬𝟮𝟳 : débat"))) == ["Présidentielle 2027 : débat"]
+
+
+@pytest.mark.parametrize(
+    "leak",
+    [
+        "Die Wettquoten sehen Le Pen vorn.",
+        "Auf den Wettmärkten liegt Lisnard bei 32 Prozent.",
+        "Buchmacher sehen Le Pen als Favoritin.",
+        "Prognosemärkte geben Lisnard 32 Prozent.",
+        "Tausende wetten auf Le Pen.",
+        "Las casas de apuestas dan ganadora a Le Pen.",
+        "Los mercados de predicción dan un 32 % a Lisnard.",
+        "Le Pen, con una cuota de 2,10, es la favorita.",
+    ],
+)
+def test_betting_talk_in_other_languages_never_reaches_jurors(leak):
+    get = feed_of(item("Présidentielle : Lisnard", leak), item("Présidentielle : débat"))
+
+    assert titles(get) == ["Présidentielle : débat"]
+
+
+@pytest.mark.parametrize(
     "title",
     [
         "Présidentielle : David Lisnard en meeting sur la Côte d'Azur",
@@ -112,6 +284,9 @@ def test_betting_reference_outside_the_title_drops_the_whole_item(leak):
         "Présidentielle 2027 : un pari pour la gauche réformiste",
         "Présidentielle : à Paris, les candidats en campagne",
         "Présidentielle : Mélenchon à 14 % dans un sondage Ipsos",
+        "Présidentielle : der Wettbewerb um die Mitte, laut Umfrage liegt Le Pen bei 34 Prozent",
+        "Présidentielle : Le Pen lidera la encuesta con un 34 %, con cuotas de género en la lista",
+        "Présidentielle : Macron ha apostado por la continuidad, una apuesta arriesgada",
     ],
 )
 def test_ordinary_political_wording_and_polls_are_kept(title):
@@ -121,8 +296,8 @@ def test_ordinary_political_wording_and_polls_are_kept(title):
 
 
 def test_old_items_are_dropped():
-    old = item("Présidentielle : vieux", date="Fri, 18 Dec 2026 11:00:00 GMT")
-    recent = item("Présidentielle : récent", date="Sun, 20 Dec 2026 11:00:00 GMT")
+    old = item("Présidentielle : vieux", date="Fri, 11 Dec 2026 17:00:00 GMT")
+    recent = item("Présidentielle : récent", date="Sun, 13 Dec 2026 11:00:00 GMT")
 
     assert titles(feed_of(old, recent)) == ["Présidentielle : récent"]
 
@@ -139,14 +314,38 @@ def test_same_story_from_several_feeds_appears_once():
     assert len(fetch_headlines(NOW, get=get)) == 1
 
 
-def test_caps_the_number_of_headlines():
-    get = feed_of(*(item(f"Présidentielle : épisode {n}") for n in range(50)))
+def test_no_source_gives_more_than_three_headlines():
+    stories = [
+        item(f"Présidentielle : épisode {n}", date=f"Sat, 26 Dec 2026 0{n}:00:00 GMT")
+        for n in range(8)
+    ]
 
-    assert len(fetch_headlines(NOW, get=get)) == 30
+    assert titles(from_one("lacroix", *stories)) == [
+        "Présidentielle : épisode 7",
+        "Présidentielle : épisode 6",
+        "Présidentielle : épisode 5",
+    ]
 
 
-def test_item_without_a_usable_date_is_skipped():
-    get = feed_of(item("Présidentielle : sans date", date=""), item("Présidentielle : débat"))
+def test_a_full_list_keeps_the_latest_from_every_source():
+    """Busy sources give way first, however old the only headline of a quiet source is."""
+
+    def get(url):
+        name = next(feed.name for feed in FEEDS if feed.url == url)
+        if name == "elabe":
+            poll = "Présidentielle : sondage France"
+            return feed_of(item(poll, date="Mon, 14 Dec 2026 08:00:00 GMT"))(url)
+        return feed_of(*(item(f"Présidentielle France {name} {n}") for n in range(3)))(url)
+
+    headlines = fetch_headlines(NOW, get=get)
+
+    assert len(headlines) == 60
+    assert {headline.source for headline in headlines} == {feed.name for feed in FEEDS}
+
+
+@pytest.mark.parametrize("date", ["", "bientôt", "0001-01-01T00:00:00+01:00"])
+def test_item_without_a_usable_date_is_skipped(date):
+    get = feed_of(item("Présidentielle : sans date", date=date), item("Présidentielle : débat"))
 
     assert titles(get) == ["Présidentielle : débat"]
 
@@ -162,8 +361,8 @@ def test_one_broken_feed_is_logged_and_skipped(failure, caplog):
 
     headlines = fetch_headlines(NOW, get=get)
 
-    assert {headline.source for headline in headlines} == {"france24", "rfi", "publicsenat"}
-    assert "franceinfo" in caplog.text
+    assert headlines
+    assert FEEDS[0].name in caplog.text
 
 
 def test_no_headlines_at_all_is_an_error():
@@ -177,3 +376,24 @@ def test_live_feeds(caplog):
 
     assert headlines
     assert not caplog.records, "every feed should answer"
+
+
+@pytest.mark.live
+@pytest.mark.parametrize("feed", FEEDS, ids=lambda feed: feed.name)
+def test_live_feed_still_allows_reading(feed):
+    """The automatic part of the rule in SPEC.md, "Which sources may be read"."""
+    root = "/".join(feed.url.split("/")[:3])
+    robots = RobotFileParser()
+    try:
+        robots.parse(get_bytes(f"{root}/robots.txt").decode("utf-8", "replace").splitlines())
+    except HTTPError as error:
+        assert error.code == 404, "robots.txt refused"
+        robots.parse([])
+    try:
+        reservation = get_bytes(f"{root}/.well-known/tdmrep.json").decode("utf-8", "replace")
+    except HTTPError:
+        reservation = ""
+
+    readers = (USER_AGENT, "Claude-User", "ChatGPT-User", "Perplexity-User", "MistralAI-User")
+    assert [reader for reader in readers if not robots.can_fetch(reader, feed.url)] == []
+    assert "tdm-reservation" not in reservation
