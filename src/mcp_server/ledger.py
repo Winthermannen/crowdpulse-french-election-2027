@@ -3,6 +3,7 @@
 import csv
 import datetime
 import io
+import json
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
@@ -14,6 +15,8 @@ from fetchers.polymarket import EVENT_ID
 from jury.answer import sum_to_one
 from mcp_server.divergence import Forecast
 
+DATA = Path(__file__).parents[2] / "data"
+LEDGER = DATA / "predictions.csv"
 COLUMNS = (
     "date,market_id,question,candidate,crowd_prob,ai_claude,ai_gemini,ai_deepseek,"
     "ai_avg,news_summary,actual_outcome"
@@ -39,6 +42,15 @@ class Snapshot(BaseModel):
     forecasts: list[Forecast]
 
 
+def tracked_candidates() -> list[str]:
+    """Return the names in data/candidates.json, in the order that jurors may see."""
+    return json.loads((DATA / "candidates.json").read_text(encoding="utf-8"))["candidates"]
+
+
+def is_recorded(path: Path, date: datetime.date) -> bool:
+    return any(row["date"] == date.isoformat() for row in _read_rows(path))
+
+
 def append_snapshot(path: Path, snapshot: Snapshot, candidates: Sequence[str]) -> int:
     """Append one row per candidate and return the number of rows added.
 
@@ -46,7 +58,7 @@ def append_snapshot(path: Path, snapshot: Snapshot, candidates: Sequence[str]) -
     market, one that does not cover exactly `candidates`, or one whose probabilities do not sum
     to 1 is a `LedgerError`: the ledger is append-only, so a bad row cannot be taken back.
     """
-    if any(row["date"] == snapshot.date.isoformat() for row in _read_rows(path)):
+    if is_recorded(path, snapshot.date):
         return 0
     _check(snapshot, candidates)
     shared = {
@@ -71,6 +83,19 @@ def read_snapshot(path: Path, date: datetime.date) -> Snapshot:
     rows = [row for row in _read_rows(path) if row["date"] == date.isoformat()]
     if not rows:
         raise LedgerError(f"{date} is not recorded in {path.name}")
+    return _to_snapshot(rows)
+
+
+def read_snapshots(path: Path) -> list[Snapshot]:
+    """Return every recorded day, oldest first."""
+    days: dict[str, list[dict[str, str]]] = {}
+    for row in _read_rows(path):
+        days.setdefault(row["date"], []).append(row)
+    return [_to_snapshot(days[date]) for date in sorted(days)]
+
+
+def _to_snapshot(rows: Sequence[dict[str, str]]) -> Snapshot:
+    """Combine the rows of one date."""
     shared = {name: rows[0][name] for name in ("date", "market_id", "question", "news_summary")}
     forecasts = [{name: row[name] for name in Forecast.model_fields} for row in rows]
     return Snapshot.model_validate(shared | {"forecasts": forecasts})

@@ -15,11 +15,17 @@ A jury of independent frontier models, given only the news, can forecast the ele
 
 ## Scoreboard
 
-_Placeholder. The live scoreboard arrives in Step 5._
+<!-- scoreboard:start -->
+
+No day is recorded yet.
+
+There is no Brier Score before the election: it needs the result, so scoring happens afterwards. Until then a gap shows only that the jury and the crowd disagree, not who is right.
+
+<!-- scoreboard:end -->
 
 ## Status
 
-Step 4 of 6, AI Jury: the code that asks the three jurors for their forecasts is written and tested offline, but has not called the real models yet. Nothing runs daily until Step 5, so there are no forecasts yet. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 5 of 6, automation: the daily run and the scoreboard are written and tested offline, but have not run on GitHub or called the real models yet, so there are no forecasts yet. [Automation](SPEC.md#automation) lists the secrets to set first. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
 ## Tests
 

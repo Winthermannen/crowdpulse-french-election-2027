@@ -57,7 +57,9 @@ The email goes through Resend rather than SMTP: it needs one API key and no mail
 | `src/mcp_server/` | FastMCP server exposing the tools below |
 | `src/jury/` | Queries each juror independently; validates responses against a strict Pydantic/JSON schema |
 | `src/scoring/` | Multi-class Brier Score |
-| `.github/workflows/daily_pulse.yml` | Daily cron: runs the pipeline, commits data back, triggers alerts, updates the README scoreboard |
+| `src/pipeline.py` | One day's run, from odds and news to the alert: [Daily run](#daily-run) |
+| `src/scoreboard.py` | Rewrites the README's [scoreboard](#scoreboard) from the ledger |
+| `.github/workflows/daily_pulse.yml` | Daily cron: runs the two above and commits the ledger and README: [Automation](#automation) |
 
 Daily flow:
 
@@ -69,6 +71,64 @@ Polymarket ──> crowd_prob ────────┘                       
 ```
 
 External API endpoints and response fields must be verified against live documentation or responses in the step that first uses them. Never write them from memory. Polymarket and the news feeds, verified in Step 2, are described below. Secrets and email configuration come only from environment variables.
+
+## Daily run
+
+`python -m pipeline` does one day's run. It calls the same functions as the MCP tools, without starting the server.
+
+1. If today's date (UTC) is already in the ledger, go to step 5. Nobody is asked again.
+2. Fetch the odds, then the news. The jury costs money, so it comes after everything else that can fail.
+3. Ask the jury, giving it only the candidates and the headlines.
+4. Add the odds to the jury's forecasts and record the snapshot.
+5. Send the [divergence alert](#divergence-alert) for what the ledger holds for today.
+
+A failure ends the run with exit code 1 and a message that says whether the day is recorded:
+
+- **Up to step 4**, a failed juror included: nothing is recorded or sent. A later run that day starts afresh.
+- **In step 5**: the snapshot is recorded. A later run that day only sends the alert.
+
+To run it locally, set the keys from `.env.example` in the environment, because `.env` is not loaded. It asks the real jurors, which costs money, and writes to `data/predictions.csv`, whatever `DRY_RUN` says: that setting only holds back the email.
+
+```
+pip install -e .
+set -a; . ./.env; set +a
+python -m pipeline
+python -m scoreboard
+```
+
+## Scoreboard
+
+`python -m scoreboard` rewrites the part of `README.md` between `<!-- scoreboard:start -->` and `<!-- scoreboard:end -->`. It reads only the ledger, so running it again changes nothing.
+
+There is no Brier Score before the election resolves, and the scoreboard says so. Until then it shows:
+
+- how many days are recorded, and the first and last date;
+- the latest day's probabilities for the crowd, the jury's average and each juror, with the gap (`ai_avg - crowd_prob`), the crowd's favourite first;
+- the candidates that the [alert rule](#divergence-alert) flags on that day;
+- the mean absolute gap over the candidates, `Other` included: for each of the latest 14 recorded days, and averaged over all of them.
+
+A gap measures disagreement, not who is right, so the scoreboard names no leader between crowd and jury.
+
+## Automation
+
+`.github/workflows/daily_pulse.yml` does the daily run at 06:17 UTC, updates the scoreboard, and commits `data/predictions.csv` and `README.md` to the branch it ran on, unless nothing changed. It can also be started by hand from the Actions tab. Its syntax and action versions were verified on 2026-12-26 against GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) and the [checkout](https://github.com/actions/checkout) and [setup-python](https://github.com/actions/setup-python) releases, and the file passes [actionlint](https://github.com/rhysd/actionlint) 1.7.12. It has not run on GitHub yet.
+
+**To set in the repository**, under Settings > Secrets and variables > Actions:
+
+| Kind | Name | Needed |
+| --- | --- | --- |
+| Secret | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | From the first run. Without them every run fails and records nothing |
+| Secret | `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | Once emails are to be sent |
+| Variable | `DRY_RUN` | Set it to `false` to let the scheduled runs send emails. Without it they only log them |
+
+- **Manual runs** ignore the variable and follow their own `dry_run` choice, which is `true` unless changed.
+- **A dry run is a real run** apart from the email: it asks the jurors, which costs money, and commits the snapshot. The schedule starts as soon as the file is on the default branch.
+- **Permissions**: the workflow's token has `contents: write` and nothing else. A branch rule that blocks direct pushes would block the daily commit.
+- **Overlap**: a second run waits for the first. It checks out the branch as it is by then, so it finds the date recorded.
+- **After a failure** the scoreboard and commit steps still run, so a snapshot whose alert failed is kept. The run is still marked as failed.
+- **If the commit itself fails**, that day's snapshot is lost although its email may have gone out. A repeated run then records new forecasts, and Resend refuses their email if they differ from the first.
+- **Missed days**: GitHub can delay or drop scheduled runs when it is busy, and [disables the schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) of a public repository after 60 days without activity.
+- **After the election** Polymarket closes the event and every run fails, so disable the workflow then.
 
 ## MCP server
 
@@ -212,7 +272,10 @@ A feed is read only if all of these hold:
 
 The live tests repeat the first check, and the `tdmrep.json` part of the second. Public Sénat, RTS, tagesschau, Brussels Signal, Kyiv Independent and Terra Nova refuse every request to that file's folder, so for them only the headers, `robots.txt` and terms could be checked. Terms have to be read by a person. For Kyiv Independent, Brussels Signal, Ukrinform, StreetPress, Tahiti Infos and tagesschau no terms of use were found. The `robots.txt` of tagesschau and RTS bans AI training but exempts grounding answers in their content with attribution, so each headline must keep its source and link.
 
-**Open, for Step 5: publishing.** Almost every remaining site reserves its copyright, and many allow only personal, non-commercial use. CrowdPulse must therefore stay non-commercial and must not republish their texts. The recorded feeds in `tests/fixtures/news` hold short excerpts, and `news_summary` is stored in the ledger, so decide how to handle both before this repository is made public.
+**Publishing.** Almost every remaining site reserves its copyright, and many allow only personal, non-commercial use. CrowdPulse must therefore stay non-commercial and must not republish their texts.
+
+- **Ledger, settled in Step 5**: the daily run writes a `news_summary` that says how many headlines the jury read, from which sources and dates. It holds no title, summary or link. The cost is that the ledger does not show which headlines the jury read.
+- **Open, before the repository is made public**: the recorded feeds in `tests/fixtures/news` hold short excerpts of the outlets' texts, in the Git history too.
 
 **Sources left out**, checked on 2026-12-26:
 
@@ -303,7 +366,7 @@ There is one row per snapshot date + candidate.
 | `crowd_prob` | Polymarket implied probability, normalised as described in [Polymarket source](#polymarket-source) |
 | `ai_claude`, `ai_gemini`, `ai_deepseek` | Each juror's probability |
 | `ai_avg` | Arithmetic mean of the three juror probabilities, never of fewer: [if a juror fails](#when-a-juror-fails), the date is not recorded |
-| `news_summary` | The day's news summary, the same on every row of that date |
+| `news_summary` | How many headlines the jury read, from which sources and dates, [without quoting them](#which-sources-may-be-read). The same on every row of that date |
 | `actual_outcome` | Blank until the election resolves, then 1 for the winner and 0 for all others |
 
 - Each probability is 0.0 to 1.0 and is the probability of **winning the election**, not of reaching the second round.
@@ -332,5 +395,5 @@ Each step must be independently testable, and its tests must pass, before the ne
 | 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; every listed name in `candidates.json` matches a Polymarket outcome, with the rest mapped to `Other` |
 | 3. MCP server + divergence email | The four MCP tools | Tools pass tests with `DRY_RUN=true`, covering no flags, several flags, and exactly 0.03; Step 3 open items settled here |
 | 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; the handling of a [failed juror](#when-a-juror-fails) settled here |
-| 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; Step 5 open items settled here: the scoreboard's contents before the election resolves, and the [publishing of news texts](#which-sources-may-be-read) |
+| 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; the [scoreboard's contents](#scoreboard) before the election resolves settled here. Still open: the manual run on GitHub, and the [recorded feeds](#which-sources-may-be-read) |
 | 6. Scoring | Multi-class Brier Score | Scores match hand-computed examples |

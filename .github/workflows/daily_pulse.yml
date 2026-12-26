@@ -1,0 +1,73 @@
+# SPEC.md, "Automation", explains the settings, and the secrets and variables to create.
+name: Daily pulse
+
+on:
+  schedule:
+    # UTC, like the ledger's dates. Early, so that a late or failed run can still be repeated the
+    # same day, and not on the hour, when GitHub is busiest.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true: only log the alert email. false: send it."
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+
+permissions:
+  contents: write
+
+# A second run waits for the first one instead of cancelling it.
+concurrency:
+  group: daily-pulse
+  cancel-in-progress: false
+
+jobs:
+  pulse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # a juror that uses all its attempts takes about 31
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch as it is now. By default a run that waited, or is repeated, would get the
+          # commit from when it was triggered, without the snapshot recorded since.
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install
+        run: pip install -e .
+
+      - name: Record the snapshot and send the alert
+        run: python -m pipeline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          ALERT_EMAIL_FROM: ${{ secrets.ALERT_EMAIL_FROM }}
+          # A manual run follows its input, a scheduled run the repository variable.
+          DRY_RUN: ${{ inputs.dry_run || vars.DRY_RUN || 'true' }}
+
+      # The next two steps also run after a failure: when only the alert failed, the snapshot is
+      # recorded and must be kept.
+      - name: Update the scoreboard
+        if: ${{ !cancelled() }}
+        run: python -m scoreboard
+
+      - name: Commit what changed
+        if: ${{ !cancelled() }}
+        run: |
+          git add data/predictions.csv README.md
+          if git diff --cached --quiet; then
+            echo "Nothing changed, so there is nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: record the daily snapshot and update the scoreboard"
+          git pull --rebase
+          git push

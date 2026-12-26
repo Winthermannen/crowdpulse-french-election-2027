@@ -1,7 +1,6 @@
 """The CrowdPulse MCP server. SPEC.md, "MCP server", lists the tools and how to run it."""
 
 import datetime
-import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
@@ -13,9 +12,14 @@ from fetchers.news import Headline, fetch_headlines
 from fetchers.polymarket import MarketOdds, fetch_market_odds
 from mcp_server.alert import AlertResult, send_alert
 from mcp_server.divergence import Forecast
-from mcp_server.ledger import Snapshot, Text, append_snapshot, read_snapshot
-
-DATA = Path(__file__).parents[2] / "data"
+from mcp_server.ledger import (
+    LEDGER,
+    Snapshot,
+    Text,
+    append_snapshot,
+    read_snapshot,
+    tracked_candidates,
+)
 
 
 class RecordResult(BaseModel):
@@ -29,11 +33,11 @@ def _utc_now() -> datetime.datetime:
 
 
 def create_server(
-    ledger: Path = DATA / "predictions.csv",
+    ledger: Path = LEDGER,
     clock: Callable[[], datetime.datetime] = _utc_now,
 ) -> FastMCP:
     """Build the server. Tests pass their own ledger and clock."""
-    candidates = json.loads((DATA / "candidates.json").read_text(encoding="utf-8"))["candidates"]
+    candidates = tracked_candidates()
     mcp = FastMCP("CrowdPulse")
 
     @mcp.tool(annotations={"readOnlyHint": True})

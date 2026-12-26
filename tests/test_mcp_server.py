@@ -164,7 +164,7 @@ def test_recording_another_day_leaves_existing_bytes_untouched(call, ledger):
 def test_repository_ledger_is_accepted(call, ledger):
     shutil.copy(ROOT / "data/predictions.csv", ledger)
 
-    assert call("record_snapshot", **snapshot("2027-01-01"))["status"] == "recorded"
+    assert call("record_snapshot", **snapshot("2099-01-01"))["status"] == "recorded"
 
 
 def test_second_run_on_a_recorded_date_is_skipped(call, ledger):
