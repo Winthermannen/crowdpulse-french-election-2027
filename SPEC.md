@@ -134,6 +134,27 @@ The list is ordered by surname because jurors see it; ordering by price would le
 - The filter prefers losing a headline to leaking a price, so idioms such as "Bayrou parie sur le centre" are lost too.
 - It works on wording, so it cannot catch a market price quoted without any recognised word.
 
+## Social sources
+
+**Open: nothing is built.** The jury is meant to receive public social posts alongside the news, from Reddit and X. Checked on 2026-12-26, Reddit cannot be read legally for free and X costs money, so the source has to be chosen before a fetcher is written.
+
+**Reddit: no access available.**
+
+- Reddit [announced](https://techcrunch.com/2026/09/30/reddit-is-killing-rss-feeds-ending-public-api-access-because-of-ai-bots/) on 2026-09-30 that RSS ends on 2026-11-13 and the public Data API in March 2027, before the election on 11 and 25 April. New access requests [stopped](https://ppc.land/reddit-to-halt-public-data-api-access-in-march-2027-as-14-000-apps-register/) on 2026-10-31, and apps not registered by 2027-01-12 start losing access. These dates come from press reports; Reddit's own posts were not read.
+- Requests agree: `https://www.reddit.com/r/france/new.rss` answers 404, and `/r/france/about.json` and `oauth.reddit.com` without a token answer 403. `robots.txt` disallows every path.
+- The [Data API Terms](https://redditinc.com/policies/data-api-terms) allow access only with Reddit's own credentials and only for the approved use case. Commercial use, and anything the terms do not expressly permit, needs a separate agreement. Training AI models on posts is banned; showing posts to a model is not mentioned.
+- Devvit, Reddit's replacement platform, runs apps inside Reddit. Its [rules](https://developers.reddit.com/docs/devvit_rules) require approval for outside requests and for LLM use, and approve only Gemini and ChatGPT, so Claude and DeepSeek could not read the posts.
+
+**X: available, paid.**
+
+- [Pricing](https://docs.x.com/x-api/getting-started/pricing.md) is prepaid credits with no subscription: $0.005 per post read and $0.010 per user read. 100 posts a day is $0.50 a day, or $60 from 27 December to 25 April. A spending limit can be set. A first card purchase can earn [$20 of credits](https://docs.x.com/x-api/getting-started/free-credits.md), which expire after 3 months.
+- [Recent search](https://docs.x.com/x-api/posts/search/introduction.md), `GET /2/tweets/search/recent`, covers the last 7 days with up to 100 posts per request. It needs a developer account and an app token. It has not been called.
+- The [Developer Agreement](https://docs.x.com/developer-terms/agreement.md) bans training foundation models on posts, profiling individuals by political belief, and passing content to third parties unless expressly permitted. It does not say whether sending posts to outside model APIs counts, so X should confirm that before any purchase. Full posts must [not be published](https://docs.x.com/developer-terms/restricted-use-cases.md), for example in a public repository.
+
+**Bluesky: a free alternative, not requested.** `GET https://api.bsky.app/xrpc/app.bsky.feed.searchPosts` answered without a key and returned French election posts minutes old. `robots.txt` allows crawling the public API, and the [documentation](https://bsky.network/docs/rate-limits) calls its limits generous. `public.api.bsky.app`, the host it recommends for public web use, answered 403 to the same search.
+
+**Filter.** Social posts do quote the market: a Bluesky search for "Polymarket présidentielle" found 34, some giving a candidate's price. Some use styled Unicode letters ("𝗣𝗿𝗲́𝘀𝗶𝗱𝗲𝗻𝘁𝗶𝗲𝗹𝗹𝗲"), which the news filter's NFC normalisation does not fold to plain ones. Any social fetcher must fold them before applying the [betting filter](#news-source).
+
 ## Data schema
 
 `data/predictions.csv` has exactly this header:
