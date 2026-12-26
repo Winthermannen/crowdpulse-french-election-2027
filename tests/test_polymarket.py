@@ -7,6 +7,7 @@ from fetchers.polymarket import PolymarketError, fetch_market_odds
 
 ROOT = Path(__file__).parent.parent
 RECORDED = (ROOT / "tests/fixtures/polymarket_event.json").read_bytes()
+TRACKED = json.loads((ROOT / "data/candidates.json").read_text(encoding="utf-8"))["candidates"]
 
 
 def test_returns_normalised_probability_per_candidate():
@@ -25,6 +26,18 @@ def test_candidate_nobody_bids_on_gets_zero():
     odds = fetch_market_odds(["Bruno Retailleau", "Other"], get=lambda url: RECORDED)
 
     assert odds.probabilities == pytest.approx({"Bruno Retailleau": 0.0, "Other": 1.0})
+
+
+def test_newly_named_outcome_without_bids_does_not_dilute_the_others():
+    event = json.loads(RECORDED)
+    slot = next(m for m in event["markets"] if m["groupItemTitle"] == "Person AB")
+    # No bestBid, as recorded for Christine Lagarde in the first-round event (ask only).
+    slot.pop("bestBid")
+    slot |= {"active": True, "bestAsk": 0.09, "outcomePrices": '["0.045", "0.955"]'}
+
+    odds = fetch_market_odds(["Marine Le Pen"], get=lambda url: json.dumps(event).encode())
+
+    assert odds.probabilities["Marine Le Pen"] == pytest.approx(0.493090, abs=1e-6)
 
 
 def test_unknown_candidate_is_an_error():
@@ -59,19 +72,15 @@ def test_unexpected_response_shape_is_an_error():
 
 
 def test_every_tracked_candidate_is_a_real_outcome():
-    tracked = json.loads((ROOT / "data/candidates.json").read_text(encoding="utf-8"))["candidates"]
+    odds = fetch_market_odds(TRACKED, get=lambda url: RECORDED)
 
-    odds = fetch_market_odds(tracked, get=lambda url: RECORDED)
-
-    assert list(odds.probabilities) == tracked
-    assert tracked[-1] == "Other"
+    assert list(odds.probabilities) == TRACKED
+    assert TRACKED[-1] == "Other"
     assert odds.probabilities["Other"] < 0.05
 
 
 @pytest.mark.live
 def test_live_polymarket():
-    tracked = json.loads((ROOT / "data/candidates.json").read_text(encoding="utf-8"))["candidates"]
-
-    odds = fetch_market_odds(tracked)
+    odds = fetch_market_odds(TRACKED)
 
     assert sum(odds.probabilities.values()) == pytest.approx(1.0)

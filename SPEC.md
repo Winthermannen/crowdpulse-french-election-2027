@@ -74,12 +74,12 @@ Verified on 2026-12-26 against the [official documentation](https://docs.polymar
 
 - **Event**: "French Presidential Election Winner", id `79987`, slug `next-french-presidential-election`.
 - **Endpoint**: `GET https://gamma-api.polymarket.com/events/79987`, public, no key.
-- **Shape**: the event holds one Yes/No market per person. `groupItemTitle` is the person's name. `outcomes` and `outcomePrices` are JSON arrays encoded as strings, in matching order; the `Yes` price is the implied probability. Polymarket defines it as the midpoint of the bid-ask spread, or the last trade when the spread is wider than $0.10.
+- **Shape**: the event holds one Yes/No market per person. `groupItemTitle` is the person's name. `outcomes` and `outcomePrices` are JSON arrays encoded as strings, in matching order; the `Yes` price is the implied probability. In the verified response every price is the midpoint of `bestBid` and `bestAsk`. Polymarket [documents](https://docs.polymarket.com/concepts/prices-orderbook.md) its displayed price as that midpoint, or the last trade when the spread is wider than $0.10.
 - **Placeholders**: the event also holds unnamed slots ("Person AB") and an explicit "Other" market. They have `active: false` and no `outcomePrices`, and Polymarket's [documentation](https://docs.polymarket.com/concepts/negative-risk.md) says to ignore them until they are named. The fetcher skips them. Once a slot is named and priced it counts towards `Other`, unless the name is tracked.
 
 **Normalisation.** Each Yes price comes from its own order book, so the prices do not sum to exactly 1.
 
-1. A price below the market's `orderPriceMinTickSize` counts as 0. It means nobody is bidding, and the price is only half of an empty spread. On the verification date 46 such outcomes at 0.0005 added 0.023 of noise, enough to move the leader by a percentage point.
+1. An outcome with no `bestBid` counts as 0. Nobody is bidding, so its price is only half of an empty spread. On the verification date 46 such outcomes at 0.0005 added 0.023 of noise, enough to move the leader by a percentage point.
 2. Each remaining price is divided by the sum of all remaining prices (1.013 on the verification date).
 3. `Other` is the sum over every outcome not in `data/candidates.json`.
 
@@ -102,12 +102,17 @@ The list is ordered by surname because jurors see it; ordering by price would le
 | RFI, France section | `https://www.rfi.fr/fr/france/rss` | Those mentioning "présidentielle" |
 | Public Sénat | `https://www.publicsenat.fr/feed` | Those mentioning "présidentielle" |
 
-- It returns at most 30 headlines from the last 7 days, newest first, without repeated titles.
+- It returns at most 30 headlines from the last 7 days, newest first, without repeated titles. The topic check does not tell a foreign presidential election from the French one.
 - A broken feed is logged and skipped. If no feed gives a usable headline it raises `NewsError`.
 - France 24 and RFI reject Python's default User-Agent, so the fetchers send their own.
 - Le Monde's feed is left out because its licence allows strictly personal use only.
 
-**Betting filter.** An item is dropped whole if its title, summary or link names a prediction market or bookmaker, or uses betting vocabulary in French or English ("cote", "parieurs", "marchés prédictifs", "odds"). The filter prefers losing a headline to leaking a price. Opinion polls are news, not odds, and are kept. It works on wording, so it cannot catch a market price quoted without any such word.
+**Betting filter.** An item is dropped whole if its title, summary or link names a prediction market or bookmaker, or uses betting vocabulary in French or English ("parieurs", "marchés prédictifs", "odds").
+
+- "cote", "coté à 3,40", "à 5/1" and lowercase "paris" (bets) are checked in the title and summary only, because links lose the accents and capitals that set them apart from "côte" and "Paris".
+- Opinion polls are news, not odds, and are kept, including "cote de popularité" and similar poll terms.
+- The filter prefers losing a headline to leaking a price, so idioms such as "Bayrou parie sur le centre" are lost too.
+- It works on wording, so it cannot catch a market price quoted without any recognised word.
 
 ## Data schema
 

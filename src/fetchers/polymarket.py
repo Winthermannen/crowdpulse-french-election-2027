@@ -58,7 +58,7 @@ def fetch_market_odds(
 
 
 def _yes_price(market: dict) -> float:
+    if not market.get("bestBid"):
+        return 0.0  # Nobody is bidding: the price is half an empty spread, not a belief.
     prices = dict(zip(json.loads(market["outcomes"]), json.loads(market["outcomePrices"])))
-    price = float(prices["Yes"])
-    # Below one tick nobody is bidding: the price is half an empty spread, not a belief.
-    return price if price >= market["orderPriceMinTickSize"] else 0.0
+    return float(prices["Yes"])

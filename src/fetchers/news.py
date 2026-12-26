@@ -14,23 +14,28 @@ from http.client import HTTPException
 from fetchers.http import get_bytes
 
 MAX_AGE = timedelta(days=7)
+CLOCK_SKEW = timedelta(hours=1)
 MAX_HEADLINES = 30
 
 ELECTION = re.compile(r"pr[ée]sidentielle", re.IGNORECASE)
 
 # Wording that ties an item to betting odds or prediction markets. It errs towards dropping:
 # a lost headline costs little, a leaked price ruins the crowd-versus-jury comparison.
+# Matched against bare words, so hyphens and link slugs need no special handling.
 BETTING = re.compile(
     r"""
     \b(?:
         \w*(?:polymarket|kalshi)\w* | metaculus | predictit | manifold\ markets
-      | betfair | betclic | winamax | unibet | oddschecker | smarkets | ladbrokes
-      | paddy\ power | william\ hill
-      | bookmakers? | bookies?
+      | betfair | betclic | winamax | unibet | bwin | bet365 | zebet | netbet
+      | parions\ ?sport | oddschecker | smarkets | ladbrokes | paddy\ power | william\ hill
+      | bookmak(?:er|eur)s? | bookies?
       | pari(?:e|es|ent|er|ez|ait|aient|ant|é|és|ée|ées|eurs?|euses?)
       | paris\ (?:en\ ligne | politiques? | sportifs?)
       | (?:sites?|plateformes?|march[ée]s?)\ de\ paris
-      | march[ée]s?\ (?:de\ )?pr[ée]dicti\w+
+      | march[ée]s?\ pr[ée]dictifs?
+      | (?:sites?|plateformes?|march[ée]s?)\ de\ pr[ée]dictions?
+      | mis(?:e|es|ent|er|ant|é|és|ée|ées)\ (?!en\b|à\b|au\b|aux\b)
+        (?:\w+\ ){0,4}(?:argent|euros?|dollars?|millions?)
       | prediction\ (?:markets?|sites?|platforms?)
       | odds | bets? | betting | bettors? | wager\w* | punters? | gambl\w+
       | \d+\ (?:contre|to)\ (?:1|un|one)
@@ -38,8 +43,17 @@ BETTING = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
-# Text only: link slugs strip accents, so "côte" and "côté" look like "cote" there.
-QUOTED_PRICE = re.compile(r"\bcotes?\b(?! de (?:popularité|confiance))", re.IGNORECASE)
+# Needs the accents, capitals and punctuation that a link slug loses: "cote" is not "côte",
+# and "paris" (bets) is not "Paris".
+BETTING_IN_PROSE = re.compile(
+    r"""
+    \bcotes?\b(?!\ (?:de\ (?:popularité|confiance|sympathie)|d['’](?:avenir|amour|opinions?)))
+    | \bcotée?s?\ à\ \d
+    | \bà\ \d+/\d+\b
+    | \b(?-i:paris)\b
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +62,7 @@ logger = logging.getLogger(__name__)
 class Feed:
     name: str
     url: str
-    election_only: bool = False
+    dedicated: bool = False  # carries only election news, so items need no topic check
 
 
 class NewsError(Exception):
@@ -56,7 +70,7 @@ class NewsError(Exception):
 
 
 FEEDS = (
-    Feed("franceinfo", "https://www.franceinfo.fr/elections/presidentielle.rss", True),
+    Feed("franceinfo", "https://www.franceinfo.fr/elections/presidentielle.rss", dedicated=True),
     Feed("france24", "https://www.france24.com/fr/france/rss"),
     Feed("rfi", "https://www.rfi.fr/fr/france/rss"),
     Feed("publicsenat", "https://www.publicsenat.fr/feed"),
@@ -87,7 +101,8 @@ def fetch_headlines(now: datetime, get: Callable[[str], bytes] = get_bytes) -> l
             logger.warning("skipping feed %s: %s", feed.name, error)
             continue
         for headline in headlines:
-            if now - headline.published <= MAX_AGE and not _quotes_betting(headline):
+            is_recent = now - MAX_AGE <= headline.published <= now + CLOCK_SKEW
+            if is_recent and not _quotes_betting(headline):
                 found.setdefault(headline.title.casefold(), headline)
     if not found:
         raise NewsError("no feed returned a usable election headline")
@@ -101,7 +116,7 @@ def _parse(feed: Feed, body: bytes) -> list[Headline]:
         title = _plain_text(item.findtext("title"))
         summary = _plain_text(item.findtext("description"))
         published = _parse_date(item.findtext("pubDate"))
-        on_topic = feed.election_only or ELECTION.search(f"{title} {summary}")
+        on_topic = feed.dedicated or ELECTION.search(f"{title} {summary}")
         if title and published and on_topic:
             link = item.findtext("link") or ""
             headlines.append(Headline(title, summary, feed.name, link, published))
@@ -118,8 +133,8 @@ def _parse_date(text: str | None) -> datetime | None:
 
 def _quotes_betting(headline: Headline) -> bool:
     text = f"{headline.title} {headline.summary}"
-    slug = re.sub(r"[\W_]+", " ", headline.link)
-    return bool(BETTING.search(text) or QUOTED_PRICE.search(text) or BETTING.search(slug))
+    words = re.sub(r"[\W_]+", " ", f"{text} {headline.link}")
+    return bool(BETTING.search(words) or BETTING_IN_PROSE.search(text))
 
 
 def _plain_text(markup: str | None) -> str:

@@ -29,6 +29,10 @@ def item(title, summary="", link=None, date="Sat, 26 Dec 2026 08:00:00 GMT"):
     return (title, summary, link or f"https://news.example/{abs(hash(title))}", date)
 
 
+def titles(get):
+    return [headline.title for headline in fetch_headlines(NOW, get=get)]
+
+
 def test_returns_latest_election_headlines_newest_first():
     headlines = fetch_headlines(NOW, get=recorded_feeds)
 
@@ -44,10 +48,10 @@ def test_returns_latest_election_headlines_newest_first():
 
 
 def test_general_feeds_keep_only_election_items():
-    titles = [headline.title for headline in fetch_headlines(NOW, get=recorded_feeds)]
+    kept = titles(recorded_feeds)
 
-    assert "Carnac, il y a 7 000 ans, un monde déjà connecté" not in titles
-    assert "Présidentielle française avancée d'une semaine, des réactions mitigées" in titles
+    assert "Carnac, il y a 7 000 ans, un monde déjà connecté" not in kept
+    assert "Présidentielle française avancée d'une semaine, des réactions mitigées" in kept
 
 
 def test_summaries_are_plain_text():
@@ -64,7 +68,7 @@ BETTING_TITLES = (FIXTURES / "betting_headlines.txt").read_text(encoding="utf-8"
 def test_headline_quoting_betting_markets_never_reaches_jurors(title):
     get = feed_of(item(title), item("Présidentielle : le débat est fixé"))
 
-    assert [h.title for h in fetch_headlines(NOW, get=get)] == ["Présidentielle : le débat est fixé"]
+    assert titles(get) == ["Présidentielle : le débat est fixé"]
 
 
 @pytest.mark.parametrize(
@@ -79,13 +83,21 @@ def test_headline_quoting_betting_markets_never_reaches_jurors(title):
         {"summary": "Les marchés \u2060prédictifs s'emballent."},
         {"summary": "Les marche\u0301s pre\u0301dictifs s'emballent."},
         {"summary": "À suivre sur #PolymarketFR."},
+        {"summary": "Les plateformes de prédiction donnent Lisnard à 29 %."},
+        {"summary": "Bet365 donne Le Pen gagnante."},
+        {"summary": "Le maire de Cannes est coté à 3,40."},
+        {"summary": "Le Pen, cotée à 2,00, devance Lisnard."},
+        {"summary": "Lisnard est désormais à 5/1."},
+        {"summary": "Le Pen is a 3-to-1 favourite."},
+        {"summary": "Prediction-market traders favour Le Pen."},
+        {"summary": "Des traders ont misé trois millions de dollars sur Le Pen."},
         {"link": "https://news.example/presidentielle-lisnard-en-tete-sur-polymarket"},
     ],
 )
 def test_betting_reference_outside_the_title_drops_the_whole_item(leak):
     get = feed_of(item("Présidentielle : Lisnard en forme", **leak), item("Présidentielle : débat"))
 
-    assert [h.title for h in fetch_headlines(NOW, get=get)] == ["Présidentielle : débat"]
+    assert titles(get) == ["Présidentielle : débat"]
 
 
 @pytest.mark.parametrize(
@@ -93,24 +105,32 @@ def test_betting_reference_outside_the_title_drops_the_whole_item(leak):
     [
         "Présidentielle : David Lisnard en meeting sur la Côte d'Azur",
         "Présidentielle : la cote de popularité de Marine Le Pen recule",
+        "Présidentielle : la cote d’avenir de Philippe progresse dans le baromètre Ipsos",
+        "Présidentielle : la mise en place d'un fonds de 3 millions d'euros promise par Attal",
+        "Présidentielle : Glucksmann mise sur les électeurs modérés",
+        "Présidentielle : Raphaël Glucksmann réunit ses militants à Paris sur les quais",
         "Présidentielle 2027 : un pari pour la gauche réformiste",
         "Présidentielle : à Paris, les candidats en campagne",
         "Présidentielle : Mélenchon à 14 % dans un sondage Ipsos",
     ],
 )
 def test_ordinary_political_wording_and_polls_are_kept(title):
-    link = "https://news.example/la-dynamique-est-de-notre-cote"
+    link = "https://news.example/meeting-a-paris-la-dynamique-est-de-notre-cote"
 
-    assert [h.title for h in fetch_headlines(NOW, get=feed_of(item(title, link=link)))] == [title]
+    assert titles(feed_of(item(title, link=link))) == [title]
 
 
 def test_old_items_are_dropped():
     old = item("Présidentielle : vieux", date="Fri, 18 Dec 2026 11:00:00 GMT")
     recent = item("Présidentielle : récent", date="Sun, 20 Dec 2026 11:00:00 GMT")
 
-    assert [h.title for h in fetch_headlines(NOW, get=feed_of(old, recent))] == [
-        "Présidentielle : récent"
-    ]
+    assert titles(feed_of(old, recent)) == ["Présidentielle : récent"]
+
+
+def test_items_dated_in_the_future_are_dropped():
+    future = item("Présidentielle : futur", date="Fri, 01 Jan 2027 08:00:00 GMT")
+
+    assert titles(feed_of(future, item("Présidentielle : débat"))) == ["Présidentielle : débat"]
 
 
 def test_same_story_from_several_feeds_appears_once():
@@ -128,7 +148,7 @@ def test_caps_the_number_of_headlines():
 def test_item_without_a_usable_date_is_skipped():
     get = feed_of(item("Présidentielle : sans date", date=""), item("Présidentielle : débat"))
 
-    assert [h.title for h in fetch_headlines(NOW, get=get)] == ["Présidentielle : débat"]
+    assert titles(get) == ["Présidentielle : débat"]
 
 
 @pytest.mark.parametrize("failure", [OSError("down"), b"<html>not a feed"])
