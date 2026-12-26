@@ -1,15 +1,17 @@
 {
-  "_status": "PLACEHOLDER",
-  "_note": "Placeholder names, not verified against any market. Reconcile with the real Polymarket outcomes in Step 2.",
+  "_note": "Names match Polymarket outcomes exactly. Ordered by surname: jurors see this list, so its order must not hint at the odds. See SPEC.md, Tracked candidates.",
   "election": "2027 French Presidential Election",
   "candidates": [
-    "Jordan Bardella",
-    "Marine Le Pen",
-    "Édouard Philippe",
     "Gabriel Attal",
-    "Bruno Retailleau",
+    "Jordan Bardella",
     "Raphaël Glucksmann",
+    "François Hollande",
+    "Marine Le Pen",
+    "David Lisnard",
     "Jean-Luc Mélenchon",
+    "Édouard Philippe",
+    "Bruno Retailleau",
+    "Dominique de Villepin",
     "Other"
   ]
 }

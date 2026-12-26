@@ -18,7 +18,7 @@ Prediction markets aggregate many people's beliefs into one price. Frontier AI m
 - A juror's input is limited to the candidate names, the day's news, and the forecasting instructions.
 - Each juror is queried in its own fresh context, with no access to the MCP tools, the ledger, the README scoreboard, or past forecasts.
 - The jury interface accepts no odds, so a leak requires changing its signature.
-- News can itself quote betting odds or prediction markets. How to keep those passages from jurors is **open** for Step 2.
+- News can itself quote betting odds or prediction markets. `fetch_headlines` drops every such item whole (see [News source](#news-source)), so jurors must get news only through it.
 
 ## Divergence alert
 
@@ -66,7 +66,48 @@ news ──> DeepSeek ──┘             ├──> record_snapshot ──> s
 Polymarket ──> crowd_prob ────────┘                        (if any flagged)
 ```
 
-External API endpoints and response fields are **to verify** against live documentation or responses in the step that first uses them (Polymarket and news in Step 2). Never write them from memory. Secrets and email configuration come only from environment variables.
+External API endpoints and response fields must be verified against live documentation or responses in the step that first uses them. Never write them from memory. Polymarket and the news feeds, verified in Step 2, are described below. Secrets and email configuration come only from environment variables.
+
+## Polymarket source
+
+Verified on 2026-12-26 against the [official documentation](https://docs.polymarket.com/market-data/market-details.md) and live responses.
+
+- **Event**: "French Presidential Election Winner", id `79987`, slug `next-french-presidential-election`.
+- **Endpoint**: `GET https://gamma-api.polymarket.com/events/79987`, public, no key.
+- **Shape**: the event holds one Yes/No market per person. `groupItemTitle` is the person's name. `outcomes` and `outcomePrices` are JSON arrays encoded as strings, in matching order; the `Yes` price is the implied probability. Polymarket defines it as the midpoint of the bid-ask spread, or the last trade when the spread is wider than $0.10.
+- **Placeholders**: the event also holds unnamed slots ("Person AB") and an explicit "Other" market. They have `active: false` and no `outcomePrices`, and Polymarket's [documentation](https://docs.polymarket.com/concepts/negative-risk.md) says to ignore them until they are named. The fetcher skips them. Once a slot is named and priced it counts towards `Other`, unless the name is tracked.
+
+**Normalisation.** Each Yes price comes from its own order book, so the prices do not sum to exactly 1.
+
+1. A price below the market's `orderPriceMinTickSize` counts as 0. It means nobody is bidding, and the price is only half of an empty spread. On the verification date 46 such outcomes at 0.0005 added 0.023 of noise, enough to move the leader by a percentage point.
+2. Each remaining price is divided by the sum of all remaining prices (1.013 on the verification date).
+3. `Other` is the sum over every outcome not in `data/candidates.json`.
+
+**Errors.** The fetcher raises `PolymarketError`, and returns nothing, when the event is closed, a tracked candidate has no priced outcome, the response shape is unexpected, or the prices left after rule 1 sum to less than 0.9 or more than 1.1.
+
+## Tracked candidates
+
+`data/candidates.json` lists names exactly as Polymarket spells them, plus `Other`. It holds the seven names from Step 1, all real outcomes, and every other outcome priced at 1% or more on 2026-12-26: David Lisnard, François Hollande and Dominique de Villepin. Without them `Other` would have held 35%.
+
+The list is ordered by surname because jurors see it; ordering by price would leak the market's ranking.
+
+## News source
+
+`fetch_headlines` reads four public RSS feeds, verified live on 2026-12-26:
+
+| Feed | URL | Items used |
+| --- | --- | --- |
+| franceinfo, election section | `https://www.franceinfo.fr/elections/presidentielle.rss` | All |
+| France 24, France section | `https://www.france24.com/fr/france/rss` | Those mentioning "présidentielle" |
+| RFI, France section | `https://www.rfi.fr/fr/france/rss` | Those mentioning "présidentielle" |
+| Public Sénat | `https://www.publicsenat.fr/feed` | Those mentioning "présidentielle" |
+
+- It returns at most 30 headlines from the last 7 days, newest first, without repeated titles.
+- A broken feed is logged and skipped. If no feed gives a usable headline it raises `NewsError`.
+- France 24 and RFI reject Python's default User-Agent, so the fetchers send their own.
+- Le Monde's feed is left out because its licence allows strictly personal use only.
+
+**Betting filter.** An item is dropped whole if its title, summary or link names a prediction market or bookmaker, or uses betting vocabulary in French or English ("cote", "parieurs", "marchés prédictifs", "odds"). The filter prefers losing a headline to leaking a price. Opinion polls are news, not odds, and are kept. It works on wording, so it cannot catch a market price quoted without any such word.
 
 ## Data schema
 
@@ -81,17 +122,17 @@ There is one row per snapshot date + candidate.
 | Column | Meaning |
 | --- | --- |
 | `date` | Snapshot date, `YYYY-MM-DD` |
-| `market_id` | Polymarket identifier; exact form **to verify** in Step 2 |
-| `question` | Market question text |
+| `market_id` | Polymarket event id, `79987`, the same on every row. Not a per-person market id, because `Other` combines many markets |
+| `question` | Polymarket event title, "French Presidential Election Winner" |
 | `candidate` | A name from `data/candidates.json`, or `Other` |
-| `crowd_prob` | Polymarket implied probability |
+| `crowd_prob` | Polymarket implied probability, normalised as described in [Polymarket source](#polymarket-source) |
 | `ai_claude`, `ai_gemini`, `ai_deepseek` | Each juror's probability |
 | `ai_avg` | Arithmetic mean of the three juror probabilities; handling of a failed juror is **open** for Step 4 |
 | `news_summary` | The day's news summary, the same on every row of that date |
 | `actual_outcome` | Blank until the election resolves, then 1 for the winner and 0 for all others |
 
 - Each probability is 0.0 to 1.0 and is the probability of **winning the election**, not of reaching the second round.
-- For each date, each probability column sums to 1.0 across the candidates. `Other` covers everyone not listed. Raw market prices may not sum to 1.0; the normalisation method is **open** for Step 2.
+- For each date, each probability column sums to 1.0 across the candidates. `Other` covers everyone not listed. Raw market prices are normalised to meet this.
 - Existing rows are never edited, with one exception: filling `actual_outcome` after the election resolves. If an unlisted candidate wins, `Other` gets the 1.
 - A second run on an already recorded date must not add duplicate rows; whether it skips or fails is **open** for Step 3.
 
@@ -112,7 +153,7 @@ Each step must be independently testable, and its tests must pass, before the ne
 | Step | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundation & Spec | Spec, skeleton, ledger header, placeholder candidates | CSV header matches this file verbatim |
-| 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; every listed name in `candidates.json` matches a Polymarket outcome, with the rest mapped to `Other`; Step 2 open items settled here |
+| 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; every listed name in `candidates.json` matches a Polymarket outcome, with the rest mapped to `Other` |
 | 3. MCP server + divergence email | The four MCP tools | Tools pass tests with `DRY_RUN=true`, covering no flags, several flags, and exactly 0.03; Step 3 open items settled here |
 | 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; Step 4 open item settled here |
 | 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; its contents before the election resolves are **open** and settled here |

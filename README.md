@@ -19,4 +19,13 @@ _Placeholder. The live scoreboard arrives in Step 5._
 
 ## Status
 
-Step 1 of 6, Foundation & Spec: the repository is a skeleton and nothing runs yet. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 2 of 6, Fetchers: the Polymarket odds and news fetchers work; nothing records or compares forecasts yet. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+
+## Tests
+
+Requires Python 3.11 or later and pytest.
+
+```
+pytest          # offline, from recorded responses in tests/fixtures
+pytest -m live  # optional: calls the real Polymarket and news endpoints
+```
