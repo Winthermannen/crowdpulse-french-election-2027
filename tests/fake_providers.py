@@ -123,7 +123,7 @@ class FakeProviders:
         )
         # The key and the prompt must go to Anthropic, whatever a developer's shell says.
         monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://elsewhere.example")
-        for name in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS"):
+        for name in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_OAUTH_TOKEN"):
             monkeypatch.delenv(name, raising=False)
         for name, key in KEYS.items():
             monkeypatch.setenv(name, key)

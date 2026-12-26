@@ -466,7 +466,7 @@ def test_a_malformed_key_is_never_shown(run, monkeypatch, caplog, name, key):
 @pytest.mark.paid
 @pytest.mark.parametrize("juror", JURORS, ids=lambda juror: juror.name)
 def test_paid_juror_answers(juror):
-    """Calls the real provider, which costs money: `pytest -m paid`, with the three keys set."""
+    """Calls the real provider, which costs money: `pytest -m paid`, with the three keys set, or the subscription token for Claude."""
     text = juror.ask(build_prompt(TRACKED, NEWS), answer_schema(TRACKED))
 
     assert list(parse_answer(text, TRACKED))

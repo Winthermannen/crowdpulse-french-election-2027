@@ -16,7 +16,7 @@ Prediction markets aggregate many people's beliefs into one price. Frontier AI m
 **No juror may see the market odds or another juror's guesses.** A juror that has seen either is echoing a number, and the comparison becomes meaningless.
 
 - A juror's input is limited to the candidate names, the day's news, and the forecasting instructions.
-- Each juror is queried in its own fresh context, with no access to the MCP tools, the ledger, the README scoreboard, or past forecasts.
+- Each juror is queried in its own fresh context, with no access to the MCP tools, the ledger, the README scoreboard, or past forecasts. For Claude on a subscription, [that means](#claude-on-a-subscription) a `claude -p` that starts in an empty folder with an empty home, no tools, no MCP servers and no stored session.
 - The jury interface accepts no odds, so a leak requires changing its signature. The jury's code does not import the Polymarket fetcher or the ledger.
 - News can itself quote betting odds or prediction markets. `fetch_headlines` drops every such item whole (see [News source](#news-source)), so jurors must get news only through it. It also drops items that name a juror's model (DeepSeek, Gemini, Anthropic, or Claude beside a mention of AI), because "Gemini predicts…" is another juror's guess.
 - The prompt builder repeats both checks and stops the run if such a headline gets through. It also refuses a candidate name that holds a digit or betting talk.
@@ -55,7 +55,7 @@ The email goes through Resend rather than SMTP: it needs one API key and no mail
 | `data/candidates.json` | Tracked candidates plus `Other` |
 | `src/fetchers/` | Polymarket odds; news via RSS and Atom |
 | `src/mcp_server/` | FastMCP server exposing the tools below |
-| `src/jury/` | Queries each juror independently; validates responses against a strict Pydantic/JSON schema |
+| `src/jury/` | Queries each juror independently; validates responses against a strict Pydantic/JSON schema. `claude_code.py` runs the Claude juror on a subscription; `errors.py` holds the error every juror raises |
 | `src/scoring/` | Multi-class Brier Score |
 | `src/pipeline.py` | One day's run, from odds and news to the alert: [Daily run](#daily-run) |
 | `src/scoreboard.py` | Rewrites the README's [scoreboard](#scoreboard) from the ledger |
@@ -126,17 +126,19 @@ It shows:
 
 ## Automation
 
-`.github/workflows/daily_pulse.yml` does the daily run at 06:17 UTC, updates the scoreboard, builds the [dashboard](#dashboard), and commits `data/predictions.csv` and `README.md` to the branch it ran on, unless nothing changed. A second job then publishes the dashboard with GitHub Pages. It can also be started by hand from the Actions tab. Its syntax and action versions were verified on 2026-12-26 against GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), the [checkout](https://github.com/actions/checkout), [setup-python](https://github.com/actions/setup-python), [upload-pages-artifact](https://github.com/actions/upload-pages-artifact) (v5.0.1) and [deploy-pages](https://github.com/actions/deploy-pages) (v5.0.1) releases and READMEs, and the file passes [actionlint](https://github.com/rhysd/actionlint) 1.7.12. It has not run on GitHub yet.
+`.github/workflows/daily_pulse.yml` does the daily run at 06:17 UTC, updates the scoreboard, builds the [dashboard](#dashboard), and commits `data/predictions.csv` and `README.md` to the branch it ran on, unless nothing changed. A second job then publishes the dashboard with GitHub Pages. It can also be started by hand from the Actions tab. Its syntax and action versions were verified on 2026-12-26 against GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), the [checkout](https://github.com/actions/checkout), [setup-python](https://github.com/actions/setup-python), [upload-pages-artifact](https://github.com/actions/upload-pages-artifact) (v5.0.1) and [deploy-pages](https://github.com/actions/deploy-pages) (v5.0.1) releases and READMEs, and the file passes [actionlint](https://github.com/rhysd/actionlint) 1.7.12, also with the Claude Code step. It has not run on GitHub yet.
 
 **To set in the repository**, under Settings > Secrets and variables > Actions:
 
 | Kind | Name | Needed |
 | --- | --- | --- |
-| Secret | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | From the first run. Without them every run fails and records nothing |
+| Secret | `CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`, or else `ANTHROPIC_API_KEY` | From the first run: the Claude juror needs one of them, and `ANTHROPIC_API_KEY` wins if both are set. See [Claude on a subscription](#claude-on-a-subscription) |
+| Secret | `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | From the first run. Without them, or without the Claude one, every run fails and records nothing |
 | Secret | `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | Once emails are to be sent |
 | Setting | Pages source | Once, under Settings > Pages: set the source to "GitHub Actions". Without it the deploy job fails and the page is not published |
 | Variable | `DRY_RUN` | Set it to `false` to let the scheduled runs send emails. Without it they only log them |
 
+- **Claude Code**: the workflow installs `@anthropic-ai/claude-code` at the pinned version `2.1.358` with npm, puts it on `PATH`, and stops if `claude --version` says anything else. Chosen on 2026-12-26 because it was the newest release, published 2026-12-24, and Opus 5.6 needs 2.1.354 or later. It was installed from npm in a scratch folder, and it accepted every flag the juror passes. It needs Node, which GitHub's runner image has installed, so the workflow does not set it up. The install pins the version, not the packages it pulls in. To change the version, edit the workflow and this line together, then try the juror again: a newer one may change what the flags do. The step runs every day, even with an API key, and takes about a minute.
 - **Manual runs** ignore the variable and follow their own `dry_run` choice, which is `true` unless changed.
 - **A dry run is a real run** apart from the email: it asks the jurors, which costs money, and commits the snapshot. The schedule starts as soon as the file is on the default branch.
 - **Permissions**: the workflow grants none by default. The `pulse` job has `contents: write` and nothing else, and the `deploy` job `pages: write` and `id-token: write`, which Pages needs to check where a deployment comes from. A branch rule that blocks direct pushes would block the daily commit.
@@ -323,21 +325,56 @@ Social posts often quote Polymarket prices, so any future social reader must app
 
 ### Jurors
 
-Verified on 2026-12-26 against each provider's official documentation. No request has been sent yet, because no API keys were available.
+Verified on 2026-12-26 against each provider's official documentation. No request has been sent through an API key, because none was available. Claude's subscription path was tried once, with a short test prompt: [Claude on a subscription](#claude-on-a-subscription).
 
 | Juror | Model | Endpoint | Key |
 | --- | --- | --- | --- |
-| Claude | `claude-opus-5-6` | `POST https://api.anthropic.com/v1/messages`, through the official `anthropic` SDK | `ANTHROPIC_API_KEY` |
+| Claude | `claude-opus-5-6` | `POST https://api.anthropic.com/v1/messages`, through the official `anthropic` SDK; or, on a Claude subscription, `claude -p` | `ANTHROPIC_API_KEY`; or `CLAUDE_CODE_OAUTH_TOKEN` |
 | Gemini | `gemini-4-carbon` | `POST https://generativelanguage.googleapis.com/v1/interactions` | `GEMINI_API_KEY` |
 | DeepSeek | `deepseek-flash` | `POST https://api.deepseek.com/chat/completions` | `DEEPSEEK_API_KEY` |
 
-- **Claude**: Anthropic [recommends](https://platform.claude.com/docs/en/about-claude/models/overview.md) Opus 5.6 for most workloads. The model ID is a pinned snapshot. [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md) (`output_config.format`) enforce the JSON Schema. The endpoint is fixed in the code, so `ANTHROPIC_BASE_URL` has no effect. The model [requires 30-day data retention](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6.md), so an Anthropic organization with zero data retention may get a 400 error.
+- **Claude**: with `ANTHROPIC_API_KEY` set, the juror uses the API, as below. Without it, and with `CLAUDE_CODE_OAUTH_TOKEN` set, it uses a Claude subscription. If both are set the API key wins, because setting it is a deliberate choice to pay per use. If neither is set the juror fails, and the message names both. The ledger's `ai_claude` is the same juror either way, the same model at the same effort, and the log says which route answered. Anthropic [recommends](https://platform.claude.com/docs/en/about-claude/models/overview.md) Opus 5.6 for most workloads. The model ID is a pinned snapshot. [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md) (`output_config.format`) enforce the JSON Schema. The endpoint is fixed in the code, so `ANTHROPIC_BASE_URL` has no effect. The model [requires 30-day data retention](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6.md), so an Anthropic organization with zero data retention may get a 400 error.
 - **Gemini**: Carbon is Google's [most capable reasoning model](https://aistudio.google.com/docs/models/gemini-4-carbon.md) and has no free tier. The [Interactions API](https://aistudio.google.com/docs/interactions-overview.md) is the recommended one; `generateContent` is legacy. `response_format` [enforces the schema](https://aistudio.google.com/docs/structured-output.md). Google stores conversations by default, so requests set `store: false`.
 - **DeepSeek**: `deepseek-flash` is the [newest generation](https://api-docs.deepseek.com/updates). The alternative, `deepseek-v4-pro`, is older and has no guaranteed future. The name always points to the latest Flash version, on this date DeepSeek-V4.1-Flash-1214, so this juror can change during the project. [JSON output](https://api-docs.deepseek.com/guides/json_mode) guarantees valid JSON but no schema, so the prompt describes the form.
 - **Thinking**: each juror runs at its provider's default level, set explicitly so that a changed default cannot change the juror: `medium` for Claude and Gemini, `high` for DeepSeek.
 - **No tools**: no juror gets web search, which could find the market odds.
 - **No substitutes**: Claude's optional fallback to another model after a refusal is off, because the ledger would credit that model's forecast to Claude.
 - **Model names are logged**: every answer logs the model that the provider says gave it.
+
+### Claude on a subscription
+
+The project owner has a Claude Pro subscription and no Anthropic API key, and wants the daily run to use only what is already paid for. So the Claude juror can run on the subscription, through Claude Code's non-interactive mode, with a one-year token from `claude setup-token`.
+
+**Verified on 2026-12-26** against Anthropic's live pages, fetched that day:
+
+- [Authentication](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token): `claude setup-token` makes "a one-year OAuth token" for "CI pipelines, scripts, or other environments where interactive browser login isn't available". It is set as `CLAUDE_CODE_OAUTH_TOKEN`, "authenticates with your Claude subscription and requires a Pro, Max, Ultra, Team, or Enterprise plan". Bare mode (`--bare`) "does not read" it, so the juror does not use bare mode.
+- [Claude Code GitHub Actions](https://code.claude.com/docs/en/github-actions): `CLAUDE_CODE_OAUTH_TOKEN` is a documented secret for a subscription, and "runs use your Claude subscription instead of API billing". The same page advises against it for a secret shared across repositories, because the token "is tied to the subscription of the person who ran `claude setup-token`".
+- [Run Claude Code programmatically](https://code.claude.com/docs/en/headless): `claude -p`, `--output-format json` and `--json-schema`, whose answer comes back in `structured_output`; the prompt can be piped in on stdin.
+- [Model configuration](https://code.claude.com/docs/en/model-config): Pro, Max, Ultra, Team and the API default to Opus 5.6, and Opus 5.6 needs Claude Code 2.1.354 or later.
+- [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use) and the [Consumer Terms of Service](https://www.anthropic.com/legal/consumer-terms), which apply to Pro (the page shows them as effective 8 October 2025).
+
+**What the terms allow.** Two things point the other way. The Consumer Terms (section 3, "Use of our Services") forbid accessing the services "through automated or non-human means, whether through a bot, script, or otherwise", "except when you are accessing our Services via an Anthropic API Key or where we otherwise explicitly permit it". The legal page says that OAuth is "designed to support ordinary use of Claude Code", that developers building products or services should use API keys, and that Anthropic does not permit routing requests "through Free, Pro, Max, or Ultra plan credentials on behalf of their users" or collecting, storing or intermediating other people's credentials. The decision is that this run is allowed, for these reasons:
+
+- Anthropic explicitly permits it: its own documentation names CI pipelines, scripts and GitHub Actions as the use of `claude setup-token`, and says the runs draw on the subscription. That is the "otherwise explicitly permit" that the Consumer Terms require.
+- It is the owner's own subscription and the owner's own token, kept as a secret of the owner's own repository. Nobody else's credentials or requests pass through, and the project serves no users through it.
+- The unmodified Claude Code, as Anthropic publishes it, is installed and run.
+- The load is one set of at most three requests a day, which fits "ordinary, individual usage".
+
+**What it does not cover.** If CrowdPulse ever answers for other people, or runs far more often, it must move to an API key. Anthropic "reserves the right to take measures to enforce these restrictions and may do so without prior notice", so the subscription route could stop working; set `ANTHROPIC_API_KEY` then. These facts come from a reading of the terms by the project's developers and are not legal advice. Anthropic suggests [contacting sales](https://www.anthropic.com/contact-sales) with a doubt about an authentication method.
+
+**How the juror asks.** `src/jury/claude_code.py` runs, in a new empty folder each time, `claude -p --model claude-opus-5-6 --effort medium --output-format json --json-schema <the schema> --tools "" --disallowedTools "mcp__*" --strict-mcp-config --disable-slash-commands --no-session-persistence --system-prompt <one line>`, with the prompt on stdin.
+
+- **Fresh and empty**: the folder and the home directory are new, empty temporary folders for every attempt, and are deleted afterwards. The command sees nothing of this repository: no ledger, README, past forecasts or `CLAUDE.md`. `--no-session-persistence` and the disabled auto memory mean that nothing is kept for the next attempt.
+- **No tools or MCP**: `--tools ""` removes the built-in tools. That flag does not cover MCP tools, so `--disallowedTools "mcp__*"`, `--strict-mcp-config` with no `--mcp-config`, and `CLAUDE_CODE_DISABLE_ARTIFACT=1` (the built-in artifacts server) remove those.
+- **Only the token goes in**: from the caller's environment the command gets `PATH`, proxy and certificate settings and `CLAUDE_CODE_OAUTH_TOKEN`, and nothing else. `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, another juror's key and the email key never reach it. The juror adds `HOME` and `CLAUDE_CONFIG_DIR`, which point into the empty folders, and these switches, each from the [environment variables](https://code.claude.com/docs/en/env-vars) page: `CLAUDE_CODE_DISABLE_AUTO_MEMORY`, `CLAUDE_CODE_DISABLE_CLAUDE_MDS` (no `CLAUDE.md` of any kind), `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS` (no git status in the context), `CLAUDE_CODE_DISABLE_ARTIFACT`, `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK` and `DISABLE_UPDATES`. An unknown variable would be ignored without a message, so the test checks that each is set, and the page above is the only proof that the command reads it.
+- **No substitutes**: `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1` stops Claude Code from re-running a flagged request on another model. The answer's `modelUsage` must name only `claude-opus-5-6`, or the attempt is refused. A `stop_reason` of `refusal`, which the [agent loop](https://code.claude.com/docs/en/agent-sdk/agent-loop) page documents as the way a result shows a refusal, is not repeated, as on the API. No refusal has been seen from `claude -p` yet. The flags `--effort`, `--tools`, `--disallowedTools`, `--strict-mcp-config`, `--disable-slash-commands`, `--no-session-persistence` and `--system-prompt` are from the [CLI reference](https://code.claude.com/docs/en/cli-reference). The token also "can't ... fetch claude.ai connectors", so none can reach the juror.
+- **One instruction replaced**: Claude Code's default system prompt is for a coding assistant and describes the folder and the date, so it is replaced by "You are a careful forecaster. Answer exactly as the user asks." The API route sends no system prompt, so the two routes differ by that line.
+- **Answer rules**: the `structured_output` goes through the same strict answer check as every juror's, with the same three attempts and the same wait. A failed juror still records nothing for that day.
+- **Failures**: `is_error` with an HTTP status in `api_error_status` follows the API's rule (408, 409, 429 and 5xx are repeated, other statuses are not). An error without a status, such as a reached usage limit, a missing `structured_output`, a timeout (600 seconds, after which the command and everything it started are killed) or output that is not JSON is repeated. A missing `claude` command is not. The token is replaced by `[token]` in anything that is shown or logged.
+
+**Tried so far.** On 2026-12-26, with the owner's own login on a developer machine and Claude Code 2.1.346 (older than the 2.1.354 that the docs ask for with Opus 5.6: it printed an `unrecognized_model` warning but ran the model, which is why the workflow pins a newer one), the command above answered a test prompt of three candidates and one headline: the answer was in `structured_output`, with `modelUsage` naming only `claude-opus-5-6` and `is_error` false. With Claude Code 2.1.358, an empty home and an invalid `CLAUDE_CODE_OAUTH_TOKEN`, it accepted every flag and failed with exit status 1, `is_error` true and `api_error_status` 401, which is what the juror's failure handling reads. **Not tried**: a real `claude setup-token` token, so the run with one in GitHub Actions is untested; and that a Pro plan can run Opus 5.6 daily without reaching its limits. If the limit is reached the juror fails and the day is not recorded. The fake `claude` in `tests/fake_claude.py` copies the shapes seen; the test run asks nobody. `pytest -m paid` uses the real one when `CLAUDE_CODE_OAUTH_TOKEN` is set and `ANTHROPIC_API_KEY` is not.
+
+**Upkeep.** The token lasts a year: make a new one with `claude setup-token` before then, and update the secret. The Claude Code version is pinned in the workflow, because a new release could change the juror unnoticed: see [Automation](#automation).
 
 ### Answer
 
