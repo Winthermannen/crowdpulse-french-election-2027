@@ -44,6 +44,13 @@ def from_one(name, *items):
     return lambda url: feeds[url](url)
 
 
+def test_the_spec_lists_every_feed():
+    spec = (Path(__file__).parent.parent / "SPEC.md").read_text()
+    listed = re.findall(r"^\| `(\w+)`: .* \| `(https:\S+)` \|$", spec, flags=re.MULTILINE)
+
+    assert listed == [(feed.name, feed.url) for feed in FEEDS]
+
+
 def test_recorded_feeds_give_the_latest_headlines_newest_first(caplog):
     headlines = fetch_headlines(NOW, get=recorded_feeds)
 
@@ -112,6 +119,9 @@ def test_reads_a_feed_with_an_undeclared_namespace_prefix():
         "Parrainages : Mélenchon franchit le cap des 550 000 signatures",
         "La primaire de la droite et du centre divise",
         "Intentions de vote : Le Pen en tête",
+        "Sondage Elabe : Bardella largement en tête au premier tour",
+        "Bardella leads French poll for 2027 Élysée race",
+        "Primaire socialiste : trois candidats en lice",
     ],
 )
 def test_campaign_news_counts_as_election_news(title):
@@ -129,7 +139,7 @@ def test_markup_that_a_feed_escaped_twice_is_removed():
 def test_general_feeds_keep_only_election_items():
     kept = titles(recorded_feeds)
 
-    assert "Sur France Musique, ascension et déchéance de Manon Lescaut" not in kept
+    assert "Loger dans du carton, l’avenir de la construction ?" not in kept
     assert "Les Polynésiens iront aux urnes plus tôt que prévu pour la présidentielle" in kept
 
 
@@ -206,7 +216,7 @@ def test_headline_quoting_betting_markets_never_reaches_jurors(title):
         {"summary": "Les sites de paris le donnent gagnant."},
         {"summary": "Bookmakers have her as favourite."},
         {"summary": "Les marchés&nbsp;<b>prédictifs</b> s'emballent."},
-        # France 24 puts invisible U+2060 characters in its text.
+        # Invisible U+2060, seen in a real feed.
         {"summary": "Les marchés \u2060prédictifs s'emballent."},
         {"summary": "Les marche\u0301s pre\u0301dictifs s'emballent."},
         {"summary": "À suivre sur #PolymarketFR."},
@@ -237,14 +247,73 @@ def test_betting_reference_outside_the_title_drops_the_whole_item(leak):
         "Lisnard flambe sur ᴘᴏʟʏᴍᴀʀᴋᴇᴛ.",
         "Lisnard sur P\u0332o\u0332l\u0332y\u0332m\u0332a\u0332r\u0332k\u0332e\u0332t\u0332.",
         "Lisnard flambe sur Р\u043elym\u0430rk\u0435t.",  # Cyrillic Р, о, а and е
-        "Lisnard flambe sur Poly Market.",
         "Les 𝐛𝐨𝐨𝐤𝐦𝐚𝐤𝐞𝐫𝐬 donnent Le Pen gagnante.",
-        "Sa 𝘤𝘰𝘵𝘦 est passée à 3 contre 1.",
+        "Sa 𝘤𝘰𝘵𝘦 grimpe.",
+        "Lisnard flambe sur ᴾᵒˡʸᵐᵃʳᵏᵉᵗ.",
+        "Lisnard flambe sur 🅿🅾🅻🆈🅼🅰🆁🅺🅴🆃.",
+        "Lisnard flambe sur 🅟🅞🅛🅨🅜🅐🅡🅚🅔🅣.",
+        "Lisnard sur P\u20e3o\u20e3l\u20e3y\u20e3m\u20e3a\u20e3r\u20e3k\u20e3e\u20e3t\u20e3.",
+        "Lisnard flambe sur Poly\ufe0fmar\u034fket.",
+        "Lisnard flambe sur Pòlymárket.",
+        "Lisnard flambe sur \u0420\u043el\u0443m\u0430r\u043a\u0435\u0442.",  # Cyrillic
+        "Lisnard flambe sur P\u03bflym\u03b1r\u03baet.",  # Greek
+        "Betfair™ donne Lisnard à 29 %.",
+        "Lisnard à 29 % (Unibet®).",
+        "Les bookmakers¹ donnent Lisnard à 29 %.",
         "Les 𝗺𝗮𝗿𝗰𝗵𝗲́𝘀 𝗽𝗿𝗲́𝗱𝗶𝗰𝘁𝗶𝗳𝘀 s'emballent.",
     ],
 )
 def test_styled_or_lookalike_letters_do_not_hide_betting_talk(leak):
     get = feed_of(item("Présidentielle : Lisnard en forme", leak), item("Présidentielle : débat"))
+
+    assert titles(get) == ["Présidentielle : débat"]
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<a href="https://polymarket.com/event/x">Lisnard à 29 %</a>',
+        '<img alt="Graphique Polymarket"> Lisnard à 29 %',
+        '&lt;a href="https://polymarket.com/event/x"&gt;Lisnard à 29 %&lt;/a&gt;',
+        '&amp;lt;a href="https://polymarket.com/event/x"&amp;gt;Lisnard à 29 %',
+        "Lisnard à 29 % sur Poly<b>market</b>",
+    ],
+)
+def test_betting_talk_inside_markup_still_drops_the_item(markup):
+    get = feed_of(item("Présidentielle : Lisnard", markup), item("Présidentielle : débat"))
+
+    assert titles(get) == ["Présidentielle : débat"]
+
+
+@pytest.mark.parametrize(
+    "leak",
+    [
+        "Lisnard flambe sur Poly Market.",
+        "Oddsmakers have Le Pen in front.",
+        "US sportsbooks favour Le Pen.",
+        "Predictive markets give Lisnard 32%.",
+        "Forecasting markets give Lisnard 32%.",
+        "Event contracts on Le Pen are up.",
+        "Le Pen has an implied probability of 35%.",
+        "Le Pen is the 5/1 favourite.",
+        "DraftKings has Le Pen in front.",
+        "Lisnard, coté 1,85, inquiète le RN.",
+        "Des Américains ont misé 2 M€ sur Le Pen.",
+        "Les traders misent sur Jordan Bardella à 35 %.",
+        "Les marchés de prévision donnent Lisnard à 32 %.",
+        "Les marchés prévisionnels donnent Lisnard à 32 %.",
+        "Eine Wettplattform sieht Le Pen vorn.",
+        "Die Wetteinsätze auf Le Pen steigen.",
+        "Le Pen führt mit einer Quote von 1,85.",
+        "Prognose-Märkte geben Lisnard 32 Prozent.",
+        "Los inversores apuestan 2 millones por Le Pen.",
+        "Las plataformas de predicción dan un 32 % a Lisnard.",
+        "Los mercados de pronósticos dan un 32 % a Lisnard.",
+        "Le Pen, con una cuota 1,85, es la favorita.",
+    ],
+)
+def test_more_betting_talk_never_reaches_jurors(leak):
+    get = feed_of(item("Présidentielle : Lisnard", leak), item("Présidentielle : débat"))
 
     assert titles(get) == ["Présidentielle : débat"]
 
@@ -286,6 +355,10 @@ def test_betting_talk_in_other_languages_never_reaches_jurors(leak):
         "Présidentielle : Mélenchon à 14 % dans un sondage Ipsos",
         "Présidentielle : der Wettbewerb um die Mitte, laut Umfrage liegt Le Pen bei 34 Prozent",
         "Présidentielle : Le Pen lidera la encuesta con un 34 %, con cuotas de género en la lista",
+        "Présidentielle : eine Quote von 80,5 Prozent Wahlbeteiligung",
+        "Présidentielle : una cuota de 30 diputados",
+        "Présidentielle : le PS mise à jour son programme à 3 millions d'euros",
+        "Présidentielle : Bardella à 35 % au premier tour, 5 points d'avance, selon Elabe",
         "Présidentielle : Macron ha apostado por la continuidad, una apuesta arriesgada",
     ],
 )
@@ -327,6 +400,17 @@ def test_no_source_gives_more_than_three_headlines():
     ]
 
 
+def test_a_story_cut_from_one_source_can_still_come_from_another():
+    shared = item("Présidentielle France : commun", date="Sat, 26 Dec 2026 01:00:00 GMT")
+    newer = [item(f"Présidentielle France : épisode {n}") for n in range(3)]
+    feeds = {feed.url: feed_of() for feed in FEEDS}
+    feeds[FEEDS[0].url], feeds[FEEDS[1].url] = feed_of(*newer, shared), feed_of(shared)
+
+    headlines = fetch_headlines(NOW, get=lambda url: feeds[url](url))
+
+    assert [headline.source for headline in headlines][-1] == FEEDS[1].name
+
+
 def test_a_full_list_keeps_the_latest_from_every_source():
     """Busy sources give way first, however old the only headline of a quiet source is."""
 
@@ -350,7 +434,10 @@ def test_item_without_a_usable_date_is_skipped(date):
     assert titles(get) == ["Présidentielle : débat"]
 
 
-@pytest.mark.parametrize("failure", [OSError("down"), b"<html>not a feed"])
+@pytest.mark.parametrize(
+    "failure",
+    [OSError("down"), b"<html>not a feed", b'<?xml version="1.0" encoding="x-none"?><rss/>'],
+)
 def test_one_broken_feed_is_logged_and_skipped(failure, caplog):
     def get(url):
         if url != FEEDS[0].url:
@@ -391,7 +478,8 @@ def test_live_feed_still_allows_reading(feed):
         robots.parse([])
     try:
         reservation = get_bytes(f"{root}/.well-known/tdmrep.json").decode("utf-8", "replace")
-    except HTTPError:
+    except HTTPError as error:
+        assert error.code == 404, "tdmrep.json refused"
         reservation = ""
 
     readers = (USER_AGENT, "Claude-User", "ChatGPT-User", "Perplexity-User", "MistralAI-User")

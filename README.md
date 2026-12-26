@@ -19,7 +19,7 @@ _Placeholder. The live scoreboard arrives in Step 5._
 
 ## Status
 
-Step 3 of 6, MCP server: it reads the Polymarket odds and election news from 46 sources, records snapshots and sends the divergence alert. The AI Jury does not exist yet, so there are no forecasts to record. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 3 of 6, MCP server: it reads the Polymarket odds and election news from many public feeds, records snapshots and sends the divergence alert. The AI Jury does not exist yet, so there are no forecasts to record. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
 ## Tests
 

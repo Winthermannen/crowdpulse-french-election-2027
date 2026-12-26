@@ -113,21 +113,21 @@ The list is ordered by surname because jurors see it; ordering by price would le
 
 ## News source
 
-`fetch_headlines` reads 46 public RSS and Atom feeds, chosen to cover the political spectrum, the regions, foreign outlets, institutions, parties and pollsters. All were verified live on 2026-12-26.
+`fetch_headlines` reads the public RSS and Atom feeds listed under [Sources](#sources), chosen to cover the political spectrum, the regions, foreign outlets, institutions, parties and pollsters. All were verified live on 2026-12-26.
 
 **What it returns**
 
 - At most 60 headlines from the last 14 days, newest first, without repeated titles. Weekly outlets and pollsters publish too rarely for a shorter window.
 - **Balance**: at most 3 headlines per source. When there are more than 60, every source keeps its latest before any source keeps a second.
-- **Topic**: an item counts if its title or summary uses a term such as "présidentielle", "présidentiable", "parrainages", "intentions de vote", "primaire de la gauche", or "presidential" in English, German or Spanish. An item from a source abroad must also mention France. A French source writing about another country's presidential election still gets through.
+- **Topic**: an item counts if its title or summary uses a term such as "présidentielle", "présidentiable", "parrainages", "intentions de vote", "primaire de la gauche", a poll ("sondage") about a voting round ("tour"), "Élysée" next to "2027", or "presidential" in English, German or Spanish. An item from a source abroad must also mention France. A French source writing about another country's presidential election still gets through.
 - Summaries are cut to 300 characters, after the betting filter has read the whole text.
 - A broken feed is logged and skipped. If no feed gives a usable headline it raises `NewsError`.
 - Many sites reject Python's default User-Agent, so the fetchers send their own.
 
-**Betting filter.** An item is dropped whole if its title, summary or link names a prediction market or bookmaker, or uses betting vocabulary in French, English, German or Spanish ("parieurs", "marchés prédictifs", "odds", "Wettquoten", "casas de apuestas").
+**Betting filter** (`src/fetchers/betting.py`). An item is dropped whole if its title, summary or link, including any markup inside them, names a prediction market or bookmaker, or uses betting vocabulary in French, English, German or Spanish ("parieurs", "marchés prédictifs", "odds", "Wettquoten", "casas de apuestas").
 
-- Disguised letters are read as plain ones: Unicode NFKC folds styled letters ("𝗣𝗼𝗹𝘆𝗺𝗮𝗿𝗸𝗲𝘁"), marks added to letters are removed, and a table covers what NFKC leaves alone, small capitals and the Cyrillic and Greek letters that look Latin.
-- "cote", "coté à 3,40", "à 5/1" and lowercase "paris" (bets) are checked in the title and summary only, because links lose the accents and capitals that set them apart from "côte" and "Paris".
+- Disguises: Unicode NFKC folds styled letters ("𝗣𝗼𝗹𝘆𝗺𝗮𝗿𝗸𝗲𝘁"), and boxed letters, small capitals, invisible characters and added marks are handled too. "Polymarket" and "Kalshi" are also caught when spaced out, accented, or spelled with Cyrillic or Greek letters that look Latin.
+- "cote", "coté à 3,40", "à 5/1", "Quote von 1,85" and lowercase "paris" (bets) are checked in the title and summary only, because links lose the accents, capitals and commas that set them apart from words such as "côte" and "Paris".
 - Opinion polls are news, not odds, and are kept, including "cote de popularité" and similar poll terms.
 - The filter prefers losing a headline to leaking a price, so idioms such as "Bayrou parie sur le centre" are lost too.
 - It works on wording, so it cannot catch a market price quoted without any recognised word.
@@ -195,8 +195,9 @@ The language and lean labels are for people reading this file. The lean is the p
 
 - **Parties**: no usable feed was found for Rassemblement National, Renaissance, Horizons, Reconquête, UDI or La France insoumise's party site, so party sources lean left and sovereignist. Those parties' candidates are covered by the press only.
 - **Press**: most large French outlets forbid this use (below), so what remains is smaller and has more on the left than on the right.
-- **Agencies**: Ukrinform is the only news agency. AFP refuses automated readers.
-- **Uneven days**: on 2026-12-26, 20 of the 46 sources had an election headline.
+- **Agencies**: Ukrinform is the only news agency. AFP, Reuters, AP and EFE refuse or forbid automated readers, and dpa has no working feed.
+- **Shared brands**: the headline cap applies per feed, so the three Rue89 sites together can give 9, and the two editions of The Conversation 6.
+- **Uneven days**: on 2026-12-26, only 20 of the 46 sources had an election headline.
 
 ### Which sources may be read
 
@@ -214,13 +215,13 @@ The live tests repeat the first check, and the `tdmrep.json` part of the second.
 
 | Reason | Sources |
 | --- | --- |
-| Terms or signals forbid AI use, data mining or automated reading | franceinfo, France 24 and RFI (used until this check), Radio France, France 3, TF1 Info, Libération, Le Figaro, Le Parisien, L'Humanité, 20 Minutes, La Dépêche, Midi Libre, Le Télégramme, the EBRA regional papers, Challenges, Alternatives économiques, Valeurs actuelles, Capital, Europe 1, Le JDD, HuffPost, Le Monde diplomatique, Marsactu, Guardian, BBC, DW, New York Times, Financial Times, FAZ, Süddeutsche Zeitung, Spiegel, taz, Al Jazeera, RAI, Adnkronos, La Vanguardia, New Statesman, Irish Times, Time, Le Temps, The Local, Dagens Nyheter |
+| Terms or signals forbid AI use, data mining or automated reading | franceinfo, France 24 and RFI (used until this check), Radio France, France 3, TF1 Info, Libération, Le Figaro, Le Parisien, L'Humanité, 20 Minutes, La Dépêche, Midi Libre, Le Télégramme, the EBRA regional papers, Challenges, Alternatives économiques, Valeurs actuelles, Capital, Europe 1, Le JDD, HuffPost, Le Monde diplomatique, Marsactu, Guardian, BBC, DW, New York Times, Financial Times, FAZ, Süddeutsche Zeitung, Spiegel, taz, Al Jazeera, RAI, Adnkronos, La Vanguardia, EFE, New Statesman, Irish Times, Time, Le Temps, The Local, Dagens Nyheter |
 | Terms forbid extraction, copying, storage, transmission or any use | BFM TV, Sud Radio, Le Grand Continent, Boulevard Voltaire, Breizh-info, Lyon Capitale, LyonMag, Corse Net Infos, EUobserver, Foreign Policy, Europa Press, AGI, ZDF, Deutschlandfunk, Infobae, Les Écologistes, Ipsos, Sciences Po (Cevipof) |
 | Feeds for private readers only | Le Monde, CNews, Causeur, Front Populaire, Le Poulpe, Les Surligneurs, ANSA, NPR, n-tv |
 | `robots.txt` blocks AI assistants | L'Express, Nouvel Obs, Les Échos, Slate.fr, Basta!, Euronews, Politico Europe, El País, El Mundo, Corriere della Sera, Der Standard, La Libre Belgique, RTBF, VRT, Le Devoir, Radio-Canada, CBC, RTE, Sky News, SVT, The Hindu, ABC Australia, UnHerd, Semafor |
 | AI use needs a paid licence | Atlantico |
-| `robots.txt` or the server refuses our reader | Ouest-France, La Nouvelle République, Contrepoints, Il Fatto Quotidiano, AFP, Le Point, L'Opinion, Marianne, Sud Ouest, La Voix du Nord, La Montagne, Actu.fr, Reporterre, Frontières, Nouvelle Énergie |
-| No working feed found | Interior Ministry, Ifop, BVA, Odoxa, CSA |
+| `robots.txt` or the server refuses our reader | Ouest-France, La Nouvelle République, Contrepoints, Il Fatto Quotidiano, AFP, Reuters, AP, Le Point, L'Opinion, Marianne, Sud Ouest, La Voix du Nord, La Montagne, Actu.fr, Reporterre, Frontières, Nouvelle Énergie |
+| No working feed found | Interior Ministry, Ifop, BVA, Odoxa, CSA, Harris Interactive, Verian, dpa |
 | Terms could not be read | Euractiv, La Repubblica, Público, Politico |
 
 ## Social sources considered and rejected
@@ -281,5 +282,5 @@ Each step must be independently testable, and its tests must pass, before the ne
 | 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; every listed name in `candidates.json` matches a Polymarket outcome, with the rest mapped to `Other` |
 | 3. MCP server + divergence email | The four MCP tools | Tools pass tests with `DRY_RUN=true`, covering no flags, several flags, and exactly 0.03; Step 3 open items settled here |
 | 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; Step 4 open item settled here |
-| 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; its contents before the election resolves are **open** and settled here |
+| 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; Step 5 open items settled here: the scoreboard's contents before the election resolves, and the [publishing of news texts](#which-sources-may-be-read) |
 | 6. Scoring | Multi-class Brier Score | Scores match hand-computed examples |

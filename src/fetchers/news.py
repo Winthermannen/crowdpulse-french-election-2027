@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 
+from fetchers.betting import mentions_betting
 from fetchers.http import get_bytes
 
 MAX_AGE = timedelta(days=14)
@@ -21,11 +22,14 @@ MAX_HEADLINES = 60
 MAX_PER_SOURCE = 3
 MAX_SUMMARY = 300
 PARALLEL_READS = 16
+HIDDEN = {"Cf", "Mn", "Me"}  # Unicode categories: format characters and combining marks
 ATOM = "{http://www.w3.org/2005/Atom}"
 
 ELECTION = re.compile(
     r"pr[ée]sidentielle|pr[ée]sidentiels|pr[ée]sidentiable|parrainages|intentions de vote"
-    r"|primaire de la (?:droite|gauche)"
+    r"|primaire (?:(?:de la|à|de) (?:droite|gauche)|socialiste|écologiste|souverainiste)"
+    r"|sondage.{0,100}\btour\b|\btour\b.{0,100}sondage"
+    r"|[ée]lys[ée]e.{0,40}\b2027|\b2027.{0,40}[ée]lys[ée]e"
     r"|presiden(?:tial|cy|cial)|pr[äa]siden(?:tschafts|ten)wahl",
     re.IGNORECASE,
 )
@@ -33,55 +37,6 @@ FRANCE = re.compile(
     r"\bfran(?:ce|cia|[çc]ais\w*|c[eé]s\w*)\b|\bfrench\b|frankreich|franz[öo]sisch"
     r"|[ée]lys[ée]e|\bel[ií]seo\b",
     re.IGNORECASE,
-)
-
-# Wording that ties an item to betting odds or prediction markets. It errs towards dropping:
-# a lost headline costs little, a leaked price ruins the crowd-versus-jury comparison.
-# Matched against bare words, so hyphens and link slugs need no special handling.
-BETTING = re.compile(
-    r"""
-    \b(?:
-        \w*(?:poly\ ?market|kalshi)\w* | metaculus | predictit | manifold\ markets
-      | betfair | betclic | winamax | unibet | bwin | bet365 | zebet | netbet
-      | parions\ ?sport | oddschecker | smarkets | ladbrokes | paddy\ power | william\ hill
-      | bookmak(?:er|eur)s? | bookies?
-      | pari(?:e|es|ent|er|ez|ait|aient|ant|é|és|ée|ées|eurs?|euses?)
-      | paris\ (?:en\ ligne | politiques? | sportifs?)
-      | (?:sites?|plateformes?|march[ée]s?)\ de\ paris
-      | march[ée]s?\ pr[ée]dictifs?
-      | (?:sites?|plateformes?|march[ée]s?)\ de\ pr[ée]dictions?
-      | mis(?:e|es|ent|er|ant|é|és|ée|ées)\ (?!en\b|à\b|au\b|aux\b)
-        (?:\w+\ ){0,4}(?:argent|euros?|dollars?|millions?)
-      | prediction\ (?:markets?|sites?|platforms?)
-      | odds | bets? | betting | bettors? | wager\w* | punters? | gambl\w+
-      | \d+\ (?:contre|to)\ (?:1|un|one)
-      # German
-      | \w*wett(?:en?|et|eten?|anbieter\w*|b[öo]rsen?|b[üu]ros?|m[äa]rkte?n?|quoten?)
-      | buchmacher\w* | (?:prognose|vorhersage)(?:m[äa]rkt|b[öo]rse)\w* | quoten?\ von\ \d+
-      # Spanish
-      | apuestas | apostador\w*
-      | mercados?\ (?:de\ predicci[óo]n(?:es)?|predictivos?) | cuotas?\ (?:de|a)\ \d+
-    )\b
-    """,
-    re.IGNORECASE | re.VERBOSE,
-)
-# Needs the accents, capitals and punctuation that a link slug loses: "cote" is not "côte",
-# and "paris" (bets) is not "Paris".
-BETTING_IN_PROSE = re.compile(
-    r"""
-    \bcotes?\b(?!\ (?:de\ (?:popularité|confiance|sympathie)|d['’](?:avenir|amour|opinions?)))
-    | \bcotée?s?\ à\ \d
-    | \bà\ \d+/\d+\b
-    | \b(?-i:paris)\b
-    """,
-    re.IGNORECASE | re.VERBOSE,
-)
-
-# Letters that imitate Latin ones and that Unicode normalisation leaves alone: small capitals,
-# then the Cyrillic and Greek capitals and small letters that look the same.
-LOOKALIKES = str.maketrans(
-    "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ" "АВЕКМНОРСТХІЈЅаеорсухіјѕ" "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧο",
-    "abcdefghijklmnoprstuvwyz" "ABEKMHOPCTXIJSaeopcyxijs" "ABEZHIKMNOPTYXo",
 )
 
 logger = logging.getLogger(__name__)
@@ -178,12 +133,12 @@ def fetch_headlines(now: datetime, get: Callable[[str], bytes] = get_bytes) -> l
     seen: set[str] = set()
     ranked: list[tuple[int, Headline]] = []
     for headlines in by_feed:
-        fresh = []
+        kept = 0
         for headline in sorted(headlines, key=_published, reverse=True):
-            if headline.title.casefold() not in seen:
+            if kept < MAX_PER_SOURCE and headline.title.casefold() not in seen:
                 seen.add(headline.title.casefold())
-                fresh.append(headline)
-        ranked += enumerate(fresh[:MAX_PER_SOURCE])
+                ranked.append((kept, headline))
+                kept += 1
     if not ranked:
         raise NewsError("no feed returned a usable election headline")
 
@@ -213,18 +168,16 @@ def _read(feed: Feed, now: datetime, get: Callable[[str], bytes]) -> list[Headli
 
 def _parse(feed: Feed, body: bytes) -> list[Headline]:
     root = _parse_xml(body)
+    items = [_rss_fields(item) for item in root.iter("item")]
+    items += [_atom_fields(entry) for entry in root.iter(f"{ATOM}entry")]
+
     headlines = []
-    for item in [*root.iter("item"), *root.iter(f"{ATOM}entry")]:
-        if item.tag == "item":
-            summary, date = item.findtext("description"), _text_in(item.find("pubDate"))
-            title, link = item.findtext("title"), item.findtext("link") or ""
-        else:
-            summary, date = item.findtext(f"{ATOM}summary"), _text_in(item.find(f"{ATOM}published"))
-            title, address = item.findtext(f"{ATOM}title"), item.find(f"{ATOM}link")
-            link = "" if address is None else address.get("href", "")
-        title, summary, published = _plain_text(title), _plain_text(summary), _parse_date(date)
+    for raw_title, raw_summary, link, date in items:
+        title, summary = _plain_text(raw_title), _plain_text(raw_summary)
+        published = _parse_date(date)
         # The filter reads the whole summary, including what is cut off below.
-        if not title or not published or _quotes_betting(f"{title} {summary}", link):
+        markup = f"{raw_title} {raw_summary} {link}"
+        if not title or not published or mentions_betting(f"{title} {summary}", markup):
             continue
         summary = textwrap.shorten(summary, MAX_SUMMARY, placeholder="…")
         text = f"{title} {summary}"
@@ -233,17 +186,29 @@ def _parse(feed: Feed, body: bytes) -> list[Headline]:
     return headlines
 
 
+def _rss_fields(item: ET.Element) -> tuple[str, str, str, str]:
+    """Return an item's title, summary, link and date as the feed wrote them."""
+    title, summary, link = (item.findtext(tag) or "" for tag in ("title", "description", "link"))
+    # The Conseil constitutionnel wraps its dates in a <time> element.
+    date = "".join(text for element in item.findall("pubDate") for text in element.itertext())
+    return title, summary, link, date
+
+
+def _atom_fields(entry: ET.Element) -> tuple[str, str, str, str]:
+    """Return an entry's title, summary, link and date as the feed wrote them."""
+    title, summary, date = (
+        entry.findtext(f"{ATOM}{tag}") or "" for tag in ("title", "summary", "published")
+    )
+    link = entry.find(f"{ATOM}link")
+    return title, summary, "" if link is None else link.get("href", ""), date
+
+
 def _parse_xml(body: bytes) -> ET.Element:
     try:
         return ET.fromstring(body)
     except ET.ParseError:
         # Some feeds use a prefix such as "media:" without declaring it.
         return ET.fromstring(re.sub(rb"(</?)\w+:", rb"\1", body))
-
-
-def _text_in(element: ET.Element | None) -> str:
-    """The Conseil constitutionnel wraps its dates in a <time> element."""
-    return "" if element is None else "".join(element.itertext())
 
 
 def _parse_date(text: str) -> datetime | None:
@@ -256,18 +221,17 @@ def _parse_date(text: str) -> datetime | None:
     return None
 
 
-def _quotes_betting(prose: str, link: str) -> bool:
-    prose = prose.translate(LOOKALIKES)
-    words = re.sub(r"[\W_]+", " ", f"{prose} {link}")
-    return bool(BETTING.search(words) or BETTING_IN_PROSE.search(prose))
-
-
-def _plain_text(markup: str | None) -> str:
-    text = markup or ""
+def _plain_text(markup: str) -> str:
+    text = markup
     for _ in range(2):  # some feeds escape their markup twice
         text = html.unescape(re.sub(r"<[^>]+>", " ", text))
-    # Invisible characters, split accents, styled letters (𝗣𝗼𝗹𝘆) and marks that no letter absorbs
-    # (P̲o̲l̲y̲) would hide wording from the filters.
-    visible = "".join(char for char in text if unicodedata.category(char) != "Cf")
-    folded = unicodedata.normalize("NFKC", visible)
-    return " ".join("".join(char for char in folded if not unicodedata.combining(char)).split())
+    # Styled letters (𝗣𝗼𝗹𝘆), invisible characters and marks that no letter absorbs (P̲o̲l̲y̲) would
+    # hide wording from the filters.
+    plain = unicodedata.normalize("NFKC", "".join(map(_detach, text)))
+    return " ".join("".join(c for c in plain if unicodedata.category(c) not in HIDDEN).split())
+
+
+def _detach(char: str) -> str:
+    """Put a space before ™ and footnote digits, which would become part of the word."""
+    raised = unicodedata.decomposition(char).startswith("<super>")
+    return f" {char}" if raised and not char.isalpha() else char

@@ -14,4 +14,4 @@ dev = ["pytest>=8"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-m 'not live'"
-markers = ["live: calls the real Polymarket and news endpoints; run with `pytest -m live`"]
+markers = ["live: calls the real Polymarket and news endpoints, and reads the news sites' permissions; run with `pytest -m live`"]
