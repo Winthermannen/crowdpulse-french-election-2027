@@ -478,8 +478,11 @@ def test_live_feed_still_allows_reading(feed):
         robots.parse([])
     try:
         reservation = get_bytes(f"{root}/.well-known/tdmrep.json").decode("utf-8", "replace")
-    except HTTPError as error:
-        assert error.code == 404, "tdmrep.json refused"
+    except HTTPError as refusal:
+        # Some servers refuse the whole folder, so a file that cannot exist gets the same answer.
+        with pytest.raises(HTTPError) as missing:
+            get_bytes(f"{root}/.well-known/no-such-file.json")
+        assert refusal.code == missing.value.code, "tdmrep.json refused"
         reservation = ""
 
     readers = (USER_AGENT, "Claude-User", "ChatGPT-User", "Perplexity-User", "MistralAI-User")

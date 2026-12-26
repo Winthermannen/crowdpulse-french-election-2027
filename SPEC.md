@@ -207,7 +207,7 @@ A feed is read only if all of these hold:
 2. The site does not reserve text and data mining, by a `tdm-reservation` signal or in its terms, unless it exempts this kind of use.
 3. Its terms do not forbid automated reading, extraction, copying, storage, transmission, any use at all, or use with AI, and do not limit its RSS feeds to private readers.
 
-The live tests repeat the first check, and the `tdmrep.json` part of the second. Terms have to be read by a person. For Kyiv Independent, Brussels Signal, Ukrinform, StreetPress, Tahiti Infos and tagesschau no terms of use were found. The `robots.txt` of tagesschau and RTS bans AI training but exempts grounding answers in their content with attribution, so each headline must keep its source and link.
+The live tests repeat the first check, and the `tdmrep.json` part of the second. Public Sénat, RTS, tagesschau, Brussels Signal, Kyiv Independent and Terra Nova refuse every request to that file's folder, so for them only the headers, `robots.txt` and terms could be checked. Terms have to be read by a person. For Kyiv Independent, Brussels Signal, Ukrinform, StreetPress, Tahiti Infos and tagesschau no terms of use were found. The `robots.txt` of tagesschau and RTS bans AI training but exempts grounding answers in their content with attribution, so each headline must keep its source and link.
 
 **Open, for Step 5: publishing.** Almost every remaining site reserves its copyright, and many allow only personal, non-commercial use. CrowdPulse must therefore stay non-commercial and must not republish their texts. The recorded feeds in `tests/fixtures/news` hold short excerpts, and `news_summary` is stored in the ledger, so decide how to handle both before this repository is made public.
 
