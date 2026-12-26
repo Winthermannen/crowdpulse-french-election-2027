@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from fetchers.polymarket import EVENT_ID
 from jury.answer import sum_to_one
@@ -83,7 +83,7 @@ def read_snapshot(path: Path, date: datetime.date) -> Snapshot:
     rows = [row for row in _read_rows(path) if row["date"] == date.isoformat()]
     if not rows:
         raise LedgerError(f"{date} is not recorded in {path.name}")
-    return _to_snapshot(rows)
+    return _to_snapshot(path, rows)
 
 
 def read_snapshots(path: Path) -> list[Snapshot]:
@@ -91,14 +91,17 @@ def read_snapshots(path: Path) -> list[Snapshot]:
     days: dict[str, list[dict[str, str]]] = {}
     for row in _read_rows(path):
         days.setdefault(row["date"], []).append(row)
-    return [_to_snapshot(days[date]) for date in sorted(days)]
+    return [_to_snapshot(path, days[date]) for date in sorted(days)]
 
 
-def _to_snapshot(rows: Sequence[dict[str, str]]) -> Snapshot:
+def _to_snapshot(path: Path, rows: Sequence[dict[str, str]]) -> Snapshot:
     """Combine the rows of one date."""
     shared = {name: rows[0][name] for name in ("date", "market_id", "question", "news_summary")}
     forecasts = [{name: row[name] for name in Forecast.model_fields} for row in rows]
-    return Snapshot.model_validate(shared | {"forecasts": forecasts})
+    try:
+        return Snapshot.model_validate(shared | {"forecasts": forecasts})
+    except ValidationError as error:
+        raise LedgerError(f"{path.name} is damaged at {rows[0]['date']}: {error}") from error
 
 
 def _check(snapshot: Snapshot, candidates: Sequence[str]) -> None:

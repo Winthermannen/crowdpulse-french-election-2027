@@ -8,6 +8,8 @@ from collections.abc import Callable, Sequence
 from http.client import HTTPException
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from fetchers.news import Headline, NewsError, fetch_headlines
 from fetchers.polymarket import PolymarketError, fetch_market_odds
 from jury.prompt import LeakError
@@ -54,20 +56,21 @@ def main(
         LeakError,
         JuryError,
         LedgerError,
+        ValidationError,
         OSError,
         HTTPException,
     ) as error:
         raise SystemExit(f"Failed, and nothing is recorded for {date}: {error}") from error
     try:
         alert = send_alert(read_snapshot(ledger, date))
-    except AlertError as error:
+    except (LedgerError, AlertError) as error:
         raise SystemExit(f"{date} is recorded, but its alert failed: {error}") from error
     logger.info("alert: %s, flagged: %s", alert.status, ", ".join(alert.flagged) or "nobody")
 
 
 def _record(ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]) -> None:
     candidates = tracked_candidates()
-    # The jury costs money, so it comes after everything else that can fail.
+    # The jury costs money, so it comes after the requests that can fail for free.
     odds = fetch_market_odds(candidates)
     headlines = fetch_headlines(now)
     jury = run_jury(candidates, headlines, sleep)  # never give it the odds

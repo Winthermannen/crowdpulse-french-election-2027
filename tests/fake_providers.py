@@ -1,4 +1,4 @@
-"""Fake jurors' providers, for every test that runs the jury.
+"""A fake network with the jurors' providers on it, for every test that runs the jury.
 
 The answers copy the shapes in each provider's documentation; no real answer is recorded yet.
 """

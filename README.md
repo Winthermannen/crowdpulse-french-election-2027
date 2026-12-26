@@ -25,7 +25,7 @@ There is no Brier Score before the election: it needs the result, so scoring hap
 
 ## Status
 
-Step 5 of 6, automation: the daily run and the scoreboard are written and tested offline, but have not run on GitHub or called the real models yet, so there are no forecasts yet. [Automation](SPEC.md#automation) lists the secrets to set first. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 5 of 6, automation: a GitHub Actions workflow does the daily run and updates the scoreboard above, once the secrets listed under [Automation](SPEC.md#automation) are set. Scoring, the last step, needs the election result. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
 ## Tests
 

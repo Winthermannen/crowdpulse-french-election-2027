@@ -77,7 +77,7 @@ External API endpoints and response fields must be verified against live documen
 `python -m pipeline` does one day's run. It calls the same functions as the MCP tools, without starting the server.
 
 1. If today's date (UTC) is already in the ledger, go to step 5. Nobody is asked again.
-2. Fetch the odds, then the news. The jury costs money, so it comes after everything else that can fail.
+2. Fetch the odds, then the news. The jury costs money, so it comes after the requests that can fail for free.
 3. Ask the jury, giving it only the candidates and the headlines.
 4. Add the odds to the jury's forecasts and record the snapshot.
 5. Send the [divergence alert](#divergence-alert) for what the ledger holds for today.
@@ -124,7 +124,7 @@ A gap measures disagreement, not who is right, so the scoreboard names no leader
 - **Manual runs** ignore the variable and follow their own `dry_run` choice, which is `true` unless changed.
 - **A dry run is a real run** apart from the email: it asks the jurors, which costs money, and commits the snapshot. The schedule starts as soon as the file is on the default branch.
 - **Permissions**: the workflow's token has `contents: write` and nothing else. A branch rule that blocks direct pushes would block the daily commit.
-- **Overlap**: a second run waits for the first. It checks out the branch as it is by then, so it finds the date recorded.
+- **Overlap**: a second run waits for the first. It checks out the branch as it is by then, so it finds the date recorded. Only one run can wait: a third one cancels the one that is waiting.
 - **After a failure** the scoreboard and commit steps still run, so a snapshot whose alert failed is kept. The run is still marked as failed.
 - **If the commit itself fails**, that day's snapshot is lost although its email may have gone out. A repeated run then records new forecasts, and Resend refuses their email if they differ from the first.
 - **Missed days**: GitHub can delay or drop scheduled runs when it is busy, and [disables the schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) of a public repository after 60 days without activity.

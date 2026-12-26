@@ -119,7 +119,8 @@ def test_the_news_summary_counts_the_headlines_but_quotes_none(run, ledger, netw
     headlines = fetch_headlines(NOW)
     assert summary.startswith(f"{len(headlines)} election headlines from ")
     assert "elabe" in summary
-    assert not [h for h in headlines if h.title in summary or h.link in summary]
+    texts = [text for h in headlines for text in (h.title, h.summary, h.link) if text]
+    assert not [text for text in texts if text in summary]
 
 
 def test_the_alert_covers_what_was_recorded(run, live_email, network):
@@ -175,6 +176,25 @@ def test_a_failed_juror_means_nothing_is_recorded_or_sent(run, ledger, live_emai
 
     assert ledger.read_bytes() == before
     assert not network.sent_to(RESEND)
+
+
+def test_a_market_without_a_title_is_reported_like_any_other_failure(run, ledger, network):
+    network.answers[EVENT_URL] = json.loads(network.answers[EVENT_URL]) | {"title": ""}
+    before = ledger.read_bytes()
+
+    with pytest.raises(SystemExit, match="(?s)nothing is recorded for 2026-12-26.*question"):
+        run()
+
+    assert ledger.read_bytes() == before
+
+
+def test_a_recorded_day_that_cannot_be_read_back_is_reported(run, ledger):
+    run()
+    damaged = ledger.read_text(encoding="utf-8").replace(",0.5,", ",half,")
+    ledger.write_text(damaged, encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="2026-12-26 is recorded, but.*predictions.csv"):
+        run()
 
 
 @pytest.mark.parametrize("broken", ["odds", "odds network", "news", "ledger"])
