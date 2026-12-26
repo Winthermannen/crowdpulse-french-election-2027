@@ -7,8 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from fetchers.news import Headline
 from jury.answer import InvalidAnswer, answer_schema, parse_answer
+from jury.errors import JurorError
 from jury.forecast import JuryForecast
-from jury.jurors import JURORS, Juror, JurorError
+from jury.jurors import JURORS, Juror
 from jury.prompt import build_prompt
 
 RETRY_DELAYS = (5, 30)  # seconds before the second and the third attempt, which is the last

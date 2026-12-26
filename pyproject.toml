@@ -16,5 +16,5 @@ testpaths = ["tests"]
 addopts = "-m 'not live and not paid'"
 markers = [
     "live: calls the real Polymarket and news endpoints, and reads the news sites' permissions; run with `pytest -m live`",
-    "paid: asks the real jurors, which needs their API keys and costs money; run with `pytest -m paid`",
+    "paid: asks the real jurors, which needs their API keys, or Claude's subscription token, and costs money; run with `pytest -m paid`",
 ]

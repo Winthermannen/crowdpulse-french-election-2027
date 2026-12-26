@@ -10,20 +10,13 @@ from typing import Protocol
 
 import anthropic
 
+from jury import claude_code
+from jury.errors import JurorError, refused
+
 TIMEOUT = 600  # seconds; a juror thinks before it answers
 USER_AGENT = "ai-jury/1.0"
-# Other statuses in the 400s mean that the same request would fail again.
-TEMPORARY_STATUSES = {408, 409, 429}
 
 logger = logging.getLogger(__name__)
-
-
-class JurorError(Exception):
-    """The juror gave no answer. `temporary` says whether asking again could help."""
-
-    def __init__(self, message: str, temporary: bool = True):
-        super().__init__(message)
-        self.temporary = temporary
 
 
 class Juror(Protocol):
@@ -39,11 +32,28 @@ class Juror(Protocol):
 class Claude:
     name = "claude"
     model = "claude-opus-5-6"
+    effort = "medium"
     url = "https://api.anthropic.com"
     # The most that the SDK allows without streaming is about 21,000. It includes thinking.
     max_tokens = 20_000
 
     def ask(self, prompt: str, schema: dict[str, object]) -> str:
+        """Ask through the API if there is an API key, otherwise through a Claude subscription."""
+        if os.environ.get("ANTHROPIC_API_KEY", "").strip():
+            return self._ask_api(prompt, schema)
+        if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip():
+            return claude_code.ask(
+                prompt,
+                schema,
+                model=self.model,
+                effort=self.effort,
+                token=_key("CLAUDE_CODE_OAUTH_TOKEN"),
+            )
+        raise JurorError(
+            "ANTHROPIC_API_KEY is not set, and neither is CLAUDE_CODE_OAUTH_TOKEN", temporary=False
+        )
+
+    def _ask_api(self, prompt: str, schema: dict[str, object]) -> str:
         client = anthropic.Anthropic(
             api_key=_key("ANTHROPIC_API_KEY"),
             base_url=self.url,  # otherwise ANTHROPIC_BASE_URL could send the key elsewhere
@@ -56,7 +66,7 @@ class Claude:
                 max_tokens=self.max_tokens,
                 messages=[{"role": "user", "content": prompt}],
                 output_config={
-                    "effort": "medium",
+                    "effort": self.effort,
                     "format": {"type": "json_schema", "schema": schema},
                 },
             )
@@ -69,7 +79,7 @@ class Claude:
             logger.info("%s answered with %s", self.name, message.model)
             return "".join(block.text for block in message.content if block.type == "text")
         except anthropic.APIStatusError as error:
-            raise _refused(error.status_code, error.message) from error
+            raise refused(error.status_code, error.message) from error
         except anthropic.APIError as error:
             raise JurorError(f"no usable response: {error}") from error
         except (AttributeError, TypeError, ValueError) as error:  # the SDK does not check shapes
@@ -175,15 +185,8 @@ def _post(url: str, headers: dict[str, str], body: dict[str, object]) -> dict:
             explanation = error.read().decode("utf-8", "replace")
         except (OSError, HTTPException):
             explanation = "(the explanation could not be read)"
-        raise _refused(error.code, explanation) from error
+        raise refused(error.code, explanation) from error
     except (OSError, HTTPException) as error:
         raise JurorError(f"no answer: {error}") from error
     except ValueError as error:
         raise JurorError(f"the response is not JSON: {error}") from error
-
-
-def _refused(status: int, explanation: str) -> JurorError:
-    return JurorError(
-        f"answered {status}: {explanation}",
-        temporary=status >= 500 or status in TEMPORARY_STATUSES,
-    )

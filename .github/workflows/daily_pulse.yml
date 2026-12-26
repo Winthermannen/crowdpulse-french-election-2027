@@ -40,10 +40,19 @@ jobs:
       - name: Install
         run: pip install -e .
 
+      # The Claude juror runs through this command when there is no ANTHROPIC_API_KEY. The version
+      # is pinned: Opus 5.6 needs 2.1.354 or later, and a new release must not change the juror.
+      - name: Install Claude Code
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude-code" --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
+          echo "$RUNNER_TEMP/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" --version | grep -Fx "2.1.358 (Claude Code)"
+
       - name: Record the snapshot and send the alert
         run: python -m pipeline
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
