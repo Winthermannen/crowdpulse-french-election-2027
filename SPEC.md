@@ -28,13 +28,22 @@ A candidate is flagged when:
 abs(ai_avg - crowd_prob) >= 0.03
 ```
 
-The threshold is 3 absolute percentage points, inclusive, and is not a relative percentage. For example, 0.20 against 0.23 is flagged. Binary floats can land just below the boundary, so the implementation must treat an exact 0.03 difference as flagged and test that case.
+The threshold is 3 absolute percentage points, inclusive, and is not a relative percentage. For example, 0.20 against 0.23 is flagged. Binary floats can land just below the boundary (`0.29 - 0.26` is less than `0.03`), so the comparison allows for a rounding error of 1e-9.
 
 - **One email per run**, consolidating every flagged candidate. If no candidate is flagged, send nothing.
-- **Per flagged candidate**: `candidate`, `crowd_prob`, `ai_avg`, `diff`, `ai_claude`, `ai_gemini`, `ai_deepseek`.
+- **Per flagged candidate**: `candidate`, `crowd_prob`, `ai_avg`, `diff`, `ai_claude`, `ai_gemini`, `ai_deepseek`. `diff` is `ai_avg - crowd_prob`, so it is positive when the jury is higher.
 - **Once per email**: the day's `news_summary`.
-- **Delivery**: Resend API (or SMTP). `.env.example` lists the Resend variables; the final choice is **open** for Step 3.
-- **`DRY_RUN=true`** logs the full payload instead of sending. It is required for tests and local runs.
+- **Content comes from the ledger**: the alert covers the forecasts recorded for a date, so the email always matches the record.
+- **`DRY_RUN=true`** logs the full payload instead of sending. It is required for local runs, and for any test that does not replace the network with a fake. Only an explicit `DRY_RUN=false` sends; a missing or misspelt value counts as true.
+
+### Delivery
+
+The email goes through Resend rather than SMTP: it needs one API key and no mail server, and its idempotency keys stop a rerun from sending the same alert twice. Verified on 2026-12-26 against the [send API](https://resend.com/docs/api-reference/emails/send-email), [introduction](https://resend.com/docs/api-reference/introduction) and [idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys) documentation. No email has been sent through it yet.
+
+- **Request**: `POST https://api.resend.com/emails` with `from`, `to`, `subject` and `text`. Resend rejects requests that have no `User-Agent`.
+- **Settings**: `RESEND_API_KEY`, `ALERT_EMAIL_TO` (one address) and `ALERT_EMAIL_FROM` (on a domain verified in Resend). If one is missing when an email is due, the tool fails and names it.
+- **Reruns**: the idempotency key is `divergence-alert/<date>`. Resend remembers a key for 24 hours, so an alert repeated later than that is sent again. Within the 24 hours, the same key with a different email is an error: the ledger, or an address, changed after the first one went out.
+- **Failures**: a rejected or failed request is an error, never a silent skip.
 
 ## Architecture
 
@@ -48,15 +57,6 @@ The threshold is 3 absolute percentage points, inclusive, and is not a relative 
 | `src/scoring/` | Multi-class Brier Score |
 | `.github/workflows/daily_pulse.yml` | Daily cron: runs the pipeline, commits data back, triggers alerts, updates the README scoreboard |
 
-MCP tools:
-
-| Tool | Effect |
-| --- | --- |
-| `get_market_odds` | Reads Polymarket odds |
-| `get_news` | Reads the latest news |
-| `record_snapshot` | Appends one day's rows to the ledger |
-| `send_divergence_alert` | Sends the alert email; the external write action |
-
 Daily flow:
 
 ```
@@ -67,6 +67,26 @@ Polymarket ──> crowd_prob ────────┘                       
 ```
 
 External API endpoints and response fields must be verified against live documentation or responses in the step that first uses them. Never write them from memory. Polymarket and the news feeds, verified in Step 2, are described below. Secrets and email configuration come only from environment variables.
+
+## MCP server
+
+Built on [FastMCP](https://gofastmcp.com/docs/getting-started/welcome).
+
+| Tool | Input | Effect |
+| --- | --- | --- |
+| `get_market_odds` | None | Reads Polymarket odds |
+| `get_news` | None | Reads the latest news |
+| `record_snapshot` | `date`, `market_id`, `question`, `news_summary`, and `forecasts`: `candidate`, `crowd_prob`, `ai_claude`, `ai_gemini` and `ai_deepseek` for each candidate | Appends one day's rows to the ledger, computing `ai_avg` |
+| `send_divergence_alert` | `date` | Sends the alert email for a recorded date; the external write action |
+
+To run it over stdio, from the repository root:
+
+```
+pip install -e .
+python -m mcp_server
+```
+
+An MCP client starts that command itself. The server reads its settings from environment variables and does not load `.env`, so set them in the client's configuration for this server. With none set it runs as `DRY_RUN=true` and logs alerts to stderr.
 
 ## Polymarket source
 
@@ -139,7 +159,8 @@ There is one row per snapshot date + candidate.
 - Each probability is 0.0 to 1.0 and is the probability of **winning the election**, not of reaching the second round.
 - For each date, each probability column sums to 1.0 across the candidates. `Other` covers everyone not listed. Raw market prices are normalised to meet this.
 - Existing rows are never edited, with one exception: filling `actual_outcome` after the election resolves. If an unlisted candidate wins, `Other` gets the 1.
-- A second run on an already recorded date must not add duplicate rows; whether it skips or fails is **open** for Step 3.
+- `record_snapshot` rejects a snapshot, and writes nothing, unless `market_id` is `79987`, it holds every name in `data/candidates.json` exactly once, and each probability column sums to 1 within 0.001, which leaves room for rounding to four decimals. `question` and `news_summary` must hold 1 to 10,000 characters.
+- A second run on an already recorded date is **skipped**: the first forecasts stay, and `record_snapshot` returns `already_recorded`. Skipping rather than failing lets a run that recorded its snapshot but failed to send the alert be repeated safely.
 
 ## Scoring
 

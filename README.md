@@ -19,13 +19,14 @@ _Placeholder. The live scoreboard arrives in Step 5._
 
 ## Status
 
-Step 2 of 6, Fetchers: the Polymarket odds and news fetchers work; nothing records or compares forecasts yet. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 3 of 6, MCP server: it reads the Polymarket odds and the news, records snapshots and sends the divergence alert. The AI Jury does not exist yet, so there are no forecasts to record. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
 ## Tests
 
-Requires Python 3.11 or later and pytest.
+Requires Python 3.11 or later and pip 25.1 or later.
 
 ```
+pip install -e . --group dev
 pytest          # offline, from recorded responses in tests/fixtures
 pytest -m live  # optional: calls the real Polymarket and news endpoints
 ```

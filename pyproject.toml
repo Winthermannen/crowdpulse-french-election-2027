@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Wisdom of the Crowd vs. an AI Jury on the 2027 French Presidential Election"
 readme = "README.md"
 requires-python = ">=3.11"
+# FastMCP is pinned exactly, as its docs advise: minor versions may break the API.
+dependencies = ["fastmcp==4.2.11", "pydantic>=2.12"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
