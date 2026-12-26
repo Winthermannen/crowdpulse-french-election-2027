@@ -33,7 +33,7 @@ The threshold is 3 absolute percentage points, inclusive, and is not a relative 
 - **One email per run**, consolidating every flagged candidate. If no candidate is flagged, send nothing.
 - **Per flagged candidate**: `candidate`, `crowd_prob`, `ai_avg`, `diff`, `ai_claude`, `ai_gemini`, `ai_deepseek`.
 - **Once per email**: the day's `news_summary`.
-- **Delivery**: Resend API (or SMTP), configured only through environment variables. `.env.example` lists the Resend set; choosing SMTP means adding its variables there.
+- **Delivery**: Resend API (or SMTP). `.env.example` lists the Resend variables; the final choice is **open** for Step 3.
 - **`DRY_RUN=true`** logs the full payload instead of sending. It is required for tests and local runs.
 
 ## Architecture
@@ -41,7 +41,7 @@ The threshold is 3 absolute percentage points, inclusive, and is not a relative 
 | Path | Responsibility |
 | --- | --- |
 | `data/predictions.csv` | Append-only ledger of daily snapshots |
-| `data/candidates.json` | Tracked candidates plus `Other`; currently placeholder names |
+| `data/candidates.json` | Tracked candidates plus `Other` |
 | `src/fetchers/` | Polymarket odds; news via RSS |
 | `src/mcp_server/` | FastMCP server exposing the tools below |
 | `src/jury/` | Queries each juror independently; validates responses against a strict Pydantic/JSON schema |
@@ -66,7 +66,7 @@ news ──> DeepSeek ──┘             ├──> record_snapshot ──> s
 Polymarket ──> crowd_prob ────────┘                        (if any flagged)
 ```
 
-External API endpoints and response fields are **to verify** against live documentation or responses in the step that first uses them (Polymarket and news in Step 2). Never write them from memory. Secrets come only from environment variables.
+External API endpoints and response fields are **to verify** against live documentation or responses in the step that first uses them (Polymarket and news in Step 2). Never write them from memory. Secrets and email configuration come only from environment variables.
 
 ## Data schema
 
@@ -86,13 +86,14 @@ There is one row per snapshot date + candidate.
 | `candidate` | A name from `data/candidates.json`, or `Other` |
 | `crowd_prob` | Polymarket implied probability |
 | `ai_claude`, `ai_gemini`, `ai_deepseek` | Each juror's probability |
-| `ai_avg` | Arithmetic mean of the three juror probabilities |
+| `ai_avg` | Arithmetic mean of the three juror probabilities; handling of a failed juror is **open** for Step 4 |
 | `news_summary` | The day's news summary, the same on every row of that date |
 | `actual_outcome` | Blank until the election resolves, then 1 for the winner and 0 for all others |
 
 - Each probability is 0.0 to 1.0 and is the probability of **winning the election**, not of reaching the second round.
 - For each date, each probability column sums to 1.0 across the candidates. `Other` covers everyone not listed. Raw market prices may not sum to 1.0; the normalisation method is **open** for Step 2.
 - Existing rows are never edited, with one exception: filling `actual_outcome` after the election resolves. If an unlisted candidate wins, `Other` gets the 1.
+- A second run on an already recorded date must not add duplicate rows; whether it skips or fails is **open** for Step 3.
 
 ## Scoring
 
@@ -111,8 +112,8 @@ Each step must be independently testable, and its tests must pass, before the ne
 | Step | Scope | Done when |
 | --- | --- | --- |
 | 1. Foundation & Spec | Spec, skeleton, ledger header, placeholder candidates | CSV header matches this file verbatim |
-| 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; `candidates.json` matches Polymarket outcomes; Step 2 open items settled here |
-| 3. MCP server + divergence email | The four MCP tools | Tools pass tests with `DRY_RUN=true`, covering no flags, several flags, and exactly 0.03 |
-| 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; handling of a failed juror is specified here |
-| 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard |
+| 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; every listed name in `candidates.json` matches a Polymarket outcome, with the rest mapped to `Other`; Step 2 open items settled here |
+| 3. MCP server + divergence email | The four MCP tools | Tools pass tests with `DRY_RUN=true`, covering no flags, several flags, and exactly 0.03; Step 3 open items settled here |
+| 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; Step 4 open item settled here |
+| 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; its contents before the election resolves are **open** and settled here |
 | 6. Scoring | Multi-class Brier Score | Scores match hand-computed examples |
