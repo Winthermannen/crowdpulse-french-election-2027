@@ -5,13 +5,16 @@ description = "Wisdom of the Crowd vs. an AI Jury on the 2027 French Presidentia
 readme = "README.md"
 requires-python = ">=3.11"
 # FastMCP is pinned exactly, as its docs advise: minor versions may break the API.
-dependencies = ["fastmcp==4.2.11", "pydantic>=2.12"]
+dependencies = ["anthropic>=2.25,<3", "fastmcp==4.2.11", "pydantic>=2.12"]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["httpx2>=2", "pytest>=8"]  # httpx2 carries the anthropic SDK's requests
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "-m 'not live'"
-markers = ["live: calls the real Polymarket and news endpoints, and reads the news sites' permissions; run with `pytest -m live`"]
+addopts = "-m 'not live and not paid'"
+markers = [
+    "live: calls the real Polymarket and news endpoints, and reads the news sites' permissions; run with `pytest -m live`",
+    "paid: asks the real jurors, which needs their API keys and costs money; run with `pytest -m paid`",
+]

@@ -488,3 +488,38 @@ def test_live_feed_still_allows_reading(feed):
     readers = (USER_AGENT, "Claude-User", "ChatGPT-User", "Perplexity-User", "MistralAI-User")
     assert [reader for reader in readers if not robots.can_fetch(reader, feed.url)] == []
     assert "tdm-reservation" not in reservation
+
+
+def test_a_summary_that_reads_as_betting_only_once_shortened_is_dropped():
+    # Cut after "cote", the poll term "cote de popularité" looks like odds to the jury's check.
+    padding = "mot " * 70
+    whole = item("Présidentielle : sondage", f"{padding}sa cote de popularité baisse encore ici")
+    kept = item("Présidentielle : débat")
+
+    assert titles(feed_of(whole, kept)) == ["Présidentielle : débat"]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Présidentielle : DeepSeek voit Bardella gagner",
+        "Présidentielle 2027 : l’IA Claude, d’Anthropic, prédit le vainqueur",
+        "Présidentielle : ChatGPT et Claude désignent leur favori",
+    ],
+)
+def test_a_headline_about_a_jurors_model_is_dropped(title):
+    kept = "Présidentielle : débat"
+
+    assert titles(feed_of(item(title), item(kept))) == [kept]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Présidentielle : Claude Guéant soutient Retailleau",
+        "Présidentielle : « j’ai voté Mélenchon », dit Jean-Claude",
+        "Présidentielle : l’IA s’invite dans la campagne",
+    ],
+)
+def test_the_first_name_claude_and_ai_in_general_are_kept(title):
+    assert titles(feed_of(item(title))) == [title]

@@ -212,6 +212,13 @@ def test_probabilities_rounded_to_four_decimals_are_accepted(call):
     assert call("record_snapshot", **snapshot(ai_claude=thirds))["status"] == "recorded"
 
 
+def test_a_total_that_is_off_by_exactly_the_tolerance_is_accepted(call):
+    # In binary floats 1 - 0.999 is slightly more than 0.001.
+    jury = (0.5, 0.3, 0.199)
+
+    assert call("record_snapshot", **snapshot(ai_claude=jury))["status"] == "recorded"
+
+
 @pytest.mark.parametrize(
     "damaged",
     ["", "date,candidate\n", HEADER, HEADER + "\n2026-12-25,79987,Q,Other,1,1,1,1,1,News,"],

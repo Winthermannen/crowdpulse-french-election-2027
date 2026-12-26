@@ -38,6 +38,13 @@ FRANCE = re.compile(
     r"|[ée]lys[ée]e|\bel[ií]seo\b",
     re.IGNORECASE,
 )
+# The models on the AI jury. Claude is also a first name, so it counts only beside a mention of AI.
+JUROR = re.compile(r"\b(?:deepseek|gemini|anthropic)\b", re.IGNORECASE)
+CLAUDE = re.compile(r"\bclaude\b", re.IGNORECASE)
+AI = re.compile(  # "ai" in lowercase is a French verb
+    r"\b(?:IA|AI|KI|(?i:chatgpt|chatbots?|intelligence artificielle|artificial intelligence"
+    r"|künstliche intelligenz|inteligencia artificial))\b"
+)
 
 logger = logging.getLogger(__name__)
 
@@ -119,12 +126,22 @@ class Headline:
     published: datetime
 
 
+def could_anchor(headline: Headline) -> bool:
+    """Say whether the headline could show a juror betting odds or another juror's forecast."""
+    text = f"{headline.title} {headline.summary}"
+    return mentions_betting(text, headline.link) or _names_a_juror(f"{text} {headline.link}")
+
+
+def _names_a_juror(text: str) -> bool:
+    return bool(JUROR.search(text) or (CLAUDE.search(text) and AI.search(text)))
+
+
 def fetch_headlines(now: datetime, get: Callable[[str], bytes] = get_bytes) -> list[Headline]:
     """Return the latest French-election headlines, newest first.
 
-    Items that mention betting odds or prediction markets are left out, so the result is
-    safe to show to jurors. No source gives more than `MAX_PER_SOURCE`, and when there are too
-    many headlines the busiest sources lose theirs first. A broken feed is logged and skipped;
+    Items that mention betting odds, prediction markets or a juror's model are left out, so the
+    result is safe to show to jurors. No source gives more than `MAX_PER_SOURCE`, and when there
+    are too many headlines the busiest sources lose theirs first. A broken feed is logged and skipped;
     `NewsError` means that no feed gave anything usable.
     """
     with ThreadPoolExecutor(PARALLEL_READS) as pool:
@@ -179,10 +196,18 @@ def _parse(feed: Feed, body: bytes) -> list[Headline]:
         markup = f"{raw_title} {raw_summary} {link}"
         if not title or not published or mentions_betting(f"{title} {summary}", markup):
             continue
+        if _names_a_juror(f"{title} {summary}"):
+            continue
         summary = textwrap.shorten(summary, MAX_SUMMARY, placeholder="…")
         text = f"{title} {summary}"
-        if ELECTION.search(text) and (not feed.abroad or FRANCE.search(text)):
-            headlines.append(Headline(title, summary, feed.name, link, published))
+        headline = Headline(title, summary, feed.name, link, published)
+        # Shortening can turn a harmless phrase into betting talk: "cote de popularité" into "cote".
+        if (
+            ELECTION.search(text)
+            and (not feed.abroad or FRANCE.search(text))
+            and not could_anchor(headline)
+        ):
+            headlines.append(headline)
     return headlines
 
 

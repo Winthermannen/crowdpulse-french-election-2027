@@ -17,8 +17,10 @@ Prediction markets aggregate many people's beliefs into one price. Frontier AI m
 
 - A juror's input is limited to the candidate names, the day's news, and the forecasting instructions.
 - Each juror is queried in its own fresh context, with no access to the MCP tools, the ledger, the README scoreboard, or past forecasts.
-- The jury interface accepts no odds, so a leak requires changing its signature.
-- News can itself quote betting odds or prediction markets. `fetch_headlines` drops every such item whole (see [News source](#news-source)), so jurors must get news only through it.
+- The jury interface accepts no odds, so a leak requires changing its signature. The jury's code does not import the Polymarket fetcher or the ledger.
+- News can itself quote betting odds or prediction markets. `fetch_headlines` drops every such item whole (see [News source](#news-source)), so jurors must get news only through it. It also drops items that name a juror's model (DeepSeek, Gemini, Anthropic, or Claude beside a mention of AI), because "Gemini predicts…" is another juror's guess.
+- The prompt builder repeats both checks and stops the run if such a headline gets through. It also refuses a candidate name that holds a digit or betting talk.
+- What cannot be prevented: a model may remember market odds from its training data. The prompt does not mention odds, so as not to bring them up.
 
 ## Divergence alert
 
@@ -130,6 +132,7 @@ The list is ordered by surname because jurors see it; ordering by price would le
 - "cote", "coté à 3,40", "à 5/1", "Quote von 1,85" and lowercase "paris" (bets) are checked in the title and summary only, because links lose the accents, capitals and commas that set them apart from words such as "côte" and "Paris".
 - Opinion polls are news, not odds, and are kept, including "cote de popularité" and similar poll terms.
 - The filter prefers losing a headline to leaking a price, so idioms such as "Bayrou parie sur le centre" are lost too.
+- It runs again on each finished headline, because shortening a summary can turn "cote de popularité" into "cote".
 - It works on wording, so it cannot catch a market price quoted without any recognised word.
 
 ### Sources
@@ -234,6 +237,53 @@ On 2026-12-26 the project owner chose news only, so no social source is read. Th
 
 Social posts often quote Polymarket prices, so any future social reader must apply the [betting filter](#news-source).
 
+## AI jury
+
+`run_jury(candidates, headlines)` in `src/jury/runner.py` asks the three jurors and returns, per candidate, `ai_claude`, `ai_gemini`, `ai_deepseek` and their mean `ai_avg`. The pipeline adds `crowd_prob` only afterwards, to form the `forecasts` that `record_snapshot` takes. `record_snapshot` computes `ai_avg` itself with the same code, so it is not passed.
+
+### Jurors
+
+Verified on 2026-12-26 against each provider's official documentation. No request has been sent yet, because no API keys were available.
+
+| Juror | Model | Endpoint | Key |
+| --- | --- | --- | --- |
+| Claude | `claude-opus-5-6` | `POST https://api.anthropic.com/v1/messages`, through the official `anthropic` SDK | `ANTHROPIC_API_KEY` |
+| Gemini | `gemini-4-carbon` | `POST https://generativelanguage.googleapis.com/v1/interactions` | `GEMINI_API_KEY` |
+| DeepSeek | `deepseek-flash` | `POST https://api.deepseek.com/chat/completions` | `DEEPSEEK_API_KEY` |
+
+- **Claude**: Anthropic [recommends](https://platform.claude.com/docs/en/about-claude/models/overview.md) Opus 5.6 for most workloads. The model ID is a pinned snapshot. [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md) (`output_config.format`) enforce the JSON Schema. The endpoint is fixed in the code, so `ANTHROPIC_BASE_URL` has no effect. The model [requires 30-day data retention](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6.md), so an Anthropic organization with zero data retention may get a 400 error.
+- **Gemini**: Carbon is Google's [most capable reasoning model](https://aistudio.google.com/docs/models/gemini-4-carbon.md) and has no free tier. The [Interactions API](https://aistudio.google.com/docs/interactions-overview.md) is the recommended one; `generateContent` is legacy. `response_format` [enforces the schema](https://aistudio.google.com/docs/structured-output.md). Google stores conversations by default, so requests set `store: false`.
+- **DeepSeek**: `deepseek-flash` is the [newest generation](https://api-docs.deepseek.com/updates). The alternative, `deepseek-v4-pro`, is older and has no guaranteed future. The name always points to the latest Flash version, on this date DeepSeek-V4.1-Flash-1214, so this juror can change during the project. [JSON output](https://api-docs.deepseek.com/guides/json_mode) guarantees valid JSON but no schema, so the prompt describes the form.
+- **Thinking**: each juror runs at its provider's default level, set explicitly so that a changed default cannot change the juror: `medium` for Claude and Gemini, `high` for DeepSeek.
+- **No tools**: no juror gets web search, which could find the market odds.
+- **No substitutes**: Claude's optional fallback to another model after a refusal is off, because the ledger would credit that model's forecast to Claude.
+- **Model names are logged**: every answer logs the model that the provider says gave it.
+
+### Answer
+
+A juror answers with JSON: `{"forecasts": [{"candidate": "Marine Le Pen", "probability": 0.31}, ...]}`. The strict Pydantic schema in `src/jury/answer.py` accepts it only if:
+
+- it names every entry of `data/candidates.json`, `Other` included, exactly once and spelled the same, and nobody else;
+- each probability is a number from 0 to 1;
+- the probabilities sum to 1 within 0.001, the ledger's own tolerance, which leaves room for rounding to four decimals;
+- it has no other or repeated fields and no text around the JSON.
+
+An answer that breaks a rule is rejected whole. It is never rescaled, completed or trimmed, because the result would be a forecast that the juror did not make. A list is used rather than one JSON field per name, because a repeated name would silently overwrite the first one.
+
+### Retries
+
+- **At most three attempts** per juror, 5 and then 30 seconds apart. A new attempt follows an invalid or incomplete answer, no answer, or HTTP status 408, 409, 429 or 5xx.
+- **No second attempt** when the same request would fail again: a missing key, any other 4xx status, or a refusal by Claude's safety classifiers.
+- **Same prompt, new conversation** every time. The juror is not told what was wrong, because that would steer its forecast.
+
+### When a juror fails
+
+**Nothing is recorded for that day, for any forecaster.** If a juror has no valid answer after its attempts, `run_jury` raises `JuryError`, which names every failed juror and the reason, and returns no forecasts.
+
+- **Why not average the other two**: `ai_avg` would then mean a different jury on different days. The change could look like a change of opinion, trigger a divergence alert, and distort the Brier Score.
+- **Why not record the day with blanks**: the ledger is append-only and skips a recorded date, so the missing juror could never be added. With nothing recorded, the run can be repeated later the same day and record a complete snapshot.
+- **The cost**: if every run that day fails, the date is missing from the ledger, crowd included. All forecasters are then still scored on the same dates.
+
 ## Data schema
 
 `data/predictions.csv` has exactly this header:
@@ -252,7 +302,7 @@ There is one row per snapshot date + candidate.
 | `candidate` | A name from `data/candidates.json`, or `Other` |
 | `crowd_prob` | Polymarket implied probability, normalised as described in [Polymarket source](#polymarket-source) |
 | `ai_claude`, `ai_gemini`, `ai_deepseek` | Each juror's probability |
-| `ai_avg` | Arithmetic mean of the three juror probabilities; handling of a failed juror is **open** for Step 4 |
+| `ai_avg` | Arithmetic mean of the three juror probabilities, never of fewer: [if a juror fails](#when-a-juror-fails), the date is not recorded |
 | `news_summary` | The day's news summary, the same on every row of that date |
 | `actual_outcome` | Blank until the election resolves, then 1 for the winner and 0 for all others |
 
@@ -281,6 +331,6 @@ Each step must be independently testable, and its tests must pass, before the ne
 | 1. Foundation & Spec | Spec, skeleton, ledger header, placeholder candidates | CSV header matches this file verbatim |
 | 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; every listed name in `candidates.json` matches a Polymarket outcome, with the rest mapped to `Other` |
 | 3. MCP server + divergence email | The four MCP tools | Tools pass tests with `DRY_RUN=true`, covering no flags, several flags, and exactly 0.03; Step 3 open items settled here |
-| 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; Step 4 open item settled here |
+| 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; the handling of a [failed juror](#when-a-juror-fails) settled here |
 | 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; Step 5 open items settled here: the scoreboard's contents before the election resolves, and the [publishing of news texts](#which-sources-may-be-read) |
 | 6. Scoring | Multi-class Brier Score | Scores match hand-computed examples |

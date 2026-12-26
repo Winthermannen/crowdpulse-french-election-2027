@@ -11,6 +11,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from fetchers.polymarket import EVENT_ID
+from jury.answer import sum_to_one
 from mcp_server.divergence import Forecast
 
 COLUMNS = (
@@ -18,7 +19,6 @@ COLUMNS = (
     "ai_avg,news_summary,actual_outcome"
 ).split(",")
 PROBABILITY_COLUMNS = ("crowd_prob", "ai_claude", "ai_gemini", "ai_deepseek")
-MAX_TOTAL_ERROR = 0.001  # room for probabilities rounded to four decimals
 
 
 # Far below the 131,072 characters at which Python's csv module can no longer read a field back.
@@ -88,8 +88,9 @@ def _check(snapshot: Snapshot, candidates: Sequence[str]) -> None:
             f"missing {missing}, unknown or repeated {surplus}"
         )
     for column in PROBABILITY_COLUMNS:
-        total = sum(getattr(forecast, column) for forecast in snapshot.forecasts)
-        if abs(total - 1) > MAX_TOTAL_ERROR:
+        probabilities = [getattr(forecast, column) for forecast in snapshot.forecasts]
+        if not sum_to_one(probabilities):
+            total = sum(probabilities)
             raise LedgerError(f"{column} sums to {total:.4f} over the candidates, not 1")
 
 

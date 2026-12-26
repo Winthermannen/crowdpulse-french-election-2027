@@ -19,7 +19,7 @@ _Placeholder. The live scoreboard arrives in Step 5._
 
 ## Status
 
-Step 3 of 6, MCP server: it reads the Polymarket odds and election news from many public feeds, records snapshots and sends the divergence alert. The AI Jury does not exist yet, so there are no forecasts to record. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 4 of 6, AI Jury: the code that asks the three jurors for their forecasts is written and tested offline, but has not called the real models yet. Nothing runs daily until Step 5, so there are no forecasts yet. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
 ## Tests
 
@@ -27,6 +27,7 @@ Requires Python 3.11 or later and pip 25.1 or later.
 
 ```
 pip install -e . --group dev
-pytest          # offline, from recorded responses in tests/fixtures
+pytest          # offline: no network, no keys
 pytest -m live  # optional: calls the real Polymarket and news endpoints
+pytest -m paid  # optional: asks the real jurors; needs their API keys (.env.example) and costs money
 ```
