@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 from pathlib import Path
@@ -82,38 +83,44 @@ def ask(prompt: str, schema: dict[str, object], *, model: str, effort: str, toke
             }
         )
         try:
-            done = subprocess.run(
+            # Its own process group, so that a timeout can stop whatever the command started too.
+            with subprocess.Popen(
                 arguments,
-                input=prompt,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 cwd=work,
                 env=environment,
-                capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=TIMEOUT,
-            )
-        except subprocess.TimeoutExpired as error:
-            raise JurorError(f"no answer within {TIMEOUT} seconds") from error
+                start_new_session=True,
+            ) as process:
+                try:
+                    output, errors = process.communicate(prompt, timeout=TIMEOUT)
+                except subprocess.TimeoutExpired as error:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.communicate()
+                    raise JurorError(f"no answer within {TIMEOUT} seconds") from error
         except OSError as error:
             raise JurorError(f"the {COMMAND} command did not start: {error}") from error
-    return _answer(done, model, token)
+    return _read_answer(output, errors, process.returncode, model, token)
 
 
-def _answer(done: subprocess.CompletedProcess[str], model: str, token: str) -> str:
+def _read_answer(output: str, errors: str, exit_status: int, model: str, token: str) -> str:
     def hide(text: object) -> str:
         return str(text).replace(token, "[token]").strip()
 
     try:
-        result = json.loads(done.stdout)
+        result = json.loads(output)
     except ValueError as error:
-        detail = hide(done.stderr)[-500:]
+        detail = hide(errors)[-500:]
         raise JurorError(
-            f"the output is not JSON (exit status {done.returncode})"
+            f"the output is not JSON (exit status {exit_status})"
             + (f": {detail}" if detail else "")
         ) from error
     if not isinstance(result, dict):
-        raise JurorError(f"the output is not a JSON object (exit status {done.returncode})")
+        raise JurorError(f"the output is not a JSON object (exit status {exit_status})")
     if result.get("is_error"):
         explanation = hide(result.get("result") or "no explanation")
         status = result.get("api_error_status")
@@ -125,8 +132,8 @@ def _answer(done: subprocess.CompletedProcess[str], model: str, token: str) -> s
         raise JurorError("stopped with refusal", temporary=False)
     if result.get("subtype") != "success":
         raise JurorError(f"stopped with {result.get('subtype')}")
-    if done.returncode != 0:
-        raise JurorError(f"exit status {done.returncode} after an answer")
+    if exit_status != 0:
+        raise JurorError(f"exit status {exit_status} after an answer")
     models = result.get("modelUsage")
     if not isinstance(models, dict) or set(models) != {model}:
         raise JurorError(f"expected modelUsage to name only {model}, found {models!r}")

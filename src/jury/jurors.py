@@ -11,9 +11,9 @@ from typing import Protocol
 import anthropic
 
 from jury import claude_code
+from jury.claude_code import TIMEOUT
 from jury.errors import JurorError, refused
 
-TIMEOUT = 600  # seconds; a juror thinks before it answers
 USER_AGENT = "ai-jury/1.0"
 
 logger = logging.getLogger(__name__)

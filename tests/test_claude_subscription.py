@@ -219,6 +219,18 @@ def test_without_a_credential_both_are_named_and_nothing_is_repeated(
 
 
 @pytest.mark.parametrize("value", ["", " \n"])
+def test_a_blank_api_key_counts_as_missing_so_the_subscription_is_used(
+    run, providers, subscription, monkeypatch, value
+):
+    # In Actions, a secret that was never made reaches the step as an empty string.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", value)
+
+    assert len(run()) == len(TRACKED)
+    assert len(subscription.calls) == 1
+    assert providers.sent_to(CLAUDE) == []
+
+
+@pytest.mark.parametrize("value", ["", " \n"])
 def test_a_blank_token_counts_as_missing(run, subscription, monkeypatch, value):
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", value)
 
