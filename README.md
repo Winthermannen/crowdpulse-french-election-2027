@@ -1,4 +1,4 @@
-# CrowdPulse
+# CrowdPulse: 2027 French Presidential Election
 
 CrowdPulse tests the Wisdom of the Crowd against an AI Jury on the 2027 French Presidential Election.
 
@@ -6,6 +6,8 @@ Each day it will record, for every tracked candidate, the probability of winning
 
 - **The crowd**: implied probability from Polymarket.
 - **The AI Jury**: Claude, Gemini and DeepSeek, each forecasting independently from the latest news, without seeing the market odds or each other's answers.
+
+**[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: every recorded day, the crowd and the jury over time, and the news sources, rebuilt by the daily run.
 
 When the jury average and the crowd differ by 3 percentage points or more on any candidate, CrowdPulse sends one consolidated alert email.
 
@@ -25,7 +27,7 @@ There is no Brier Score before the election: it needs the result, so scoring hap
 
 ## Status
 
-Step 5 of 6, automation: a GitHub Actions workflow does the daily run and updates the scoreboard above, once the secrets listed under [Automation](SPEC.md#automation) are set. Scoring, the last step, needs the election result. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 5 of 6, automation: a GitHub Actions workflow does the daily run, updates the scoreboard above and publishes the dashboard, once the secrets listed under [Automation](SPEC.md#automation) are set. Scoring, the last step, needs the election result. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
 ## Tests
 
