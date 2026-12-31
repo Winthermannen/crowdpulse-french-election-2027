@@ -331,6 +331,33 @@ Trois candidats absents.
     )
 
 
+def test_the_dashboard_link_follows_the_news_summary_when_the_setting_is_given(
+    call, network, live_email, monkeypatch
+):
+    monkeypatch.setenv("DASHBOARD_URL", " https://example.github.io/crowdpulse/ \n")
+    call("record_snapshot", **snapshot(**DIVERGING))
+
+    call("send_divergence_alert", date="2026-12-26")
+
+    [request] = network.requests
+    text = json.loads(request.data)["text"]
+    assert text.endswith(
+        "Trois candidats absents.\n\nDashboard: https://example.github.io/crowdpulse/\n"
+    )
+
+
+def test_the_email_has_no_dashboard_line_without_the_setting(
+    call, network, live_email, monkeypatch
+):
+    monkeypatch.setenv("DASHBOARD_URL", "  ")
+    call("record_snapshot", **snapshot(**DIVERGING))
+
+    call("send_divergence_alert", date="2026-12-26")
+
+    [request] = network.requests
+    assert "Dashboard" not in json.loads(request.data)["text"]
+
+
 def test_exactly_three_points_is_still_flagged_after_the_ledger_round_trip(call):
     jury = (0.5, 0.29, 0.21)
     day = snapshot(crowd_prob=(0.5, 0.26, 0.24), ai_claude=jury, ai_deepseek=jury)

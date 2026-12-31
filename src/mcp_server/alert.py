@@ -75,6 +75,7 @@ def _text(snapshot: Snapshot, flagged: Sequence[Forecast]) -> str:
 """
         for forecast in flagged
     )
+    dashboard = f"\nDashboard: {url}\n" if (url := _setting("DASHBOARD_URL")) else ""
     return f"""\
 {snapshot.question}, {snapshot.date}
 
@@ -84,7 +85,7 @@ The AI jury's average and the crowd differ by {THRESHOLD * 100:g} percentage poi
 News summary
 
 {snapshot.news_summary}
-"""
+{dashboard}"""
 
 
 def _send(email: dict[str, str], idempotency_key: str) -> str:
