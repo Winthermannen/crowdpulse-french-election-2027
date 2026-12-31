@@ -58,6 +58,7 @@ UNSCORED = (
     "result, so it happens afterwards. A gap shows only that the jury and the crowd disagree, not "
     "who is right, so this page names no leader between them.</p>"
 )
+UNCHECKED = '<p class="note unchecked">Written by the AI models and not fact-checked.</p>'
 HISTORY_NOTE = (
     "The list is the sources currently configured in the news fetcher. The ledger records only "
     "which sources fed a day, so a day that used a source since removed shows it as no longer "
@@ -112,7 +113,7 @@ def _masthead(recorded: bool) -> str:
     links = "".join(
         f'<a href="#{name}">{label}</a>'
         for name, label in (
-            ("today", "Today"),
+            ("today", "Latest"),
             ("why", "The jury’s reasons"),
             ("trend", "Over time"),
             ("gap", "The gap"),
@@ -154,6 +155,7 @@ def _lede(days: list[Snapshot]) -> str:
         else f"{len(days)} days recorded, from {_long(days[0].date)} to {_long(day.date)}."
     )
     return (
+        f'<p class="asof">As of {_long(day.date)}</p>'
         f'<p class="answer">The crowd gives {_who(favourite.candidate)} a&nbsp;'
         f"<strong>{escape(whole(favourite.crowd_prob))}</strong>&nbsp;chance. <span>Claude says&nbsp;"
         f"<strong>{escape(whole(favourite.ai_claude))}</strong>, DeepSeek&nbsp;"
@@ -231,9 +233,11 @@ def _why(days: list[Snapshot], notes: dict[Date, list[JuryReasons]]) -> str:
 
 def _reasons(day: Snapshot, previous: Snapshot | None, notes: list[JuryReasons]) -> str:
     """The reasons recorded for one day, each beside the odds it explains."""
+    if not notes:
+        return ""
     forecasts = {forecast.candidate: forecast for forecast in day.forecasts}
     changes = jury_changes(day, previous)
-    return "".join(
+    return UNCHECKED + "".join(
         _argument(
             forecasts[note.candidate],
             note,
@@ -252,13 +256,19 @@ def _argument(forecast: Forecast, note: JuryReasons, change: str) -> str:
         label, read = FORECASTERS[name]
         quotes += (
             f"<div><h4>{mark(name)}{label} <strong>{escape(whole(read(forecast)))}</strong></h4>"
-            f"<blockquote>{escape(reason)}</blockquote></div>"
+            f"{_quote(reason)}</div>"
         )
     return (
         f'<article class="argument"><div class="subject"><h3>{_name(forecast.candidate)}</h3>'
         f'<p class="odds"><strong>{forecast.ai_avg:.1%}</strong> AI jury</p>'
         f'<p class="aside">{forecast.crowd_prob:.1%} crowd</p>{change}</div>{quotes}</article>'
     )
+
+
+def _quote(reason: str) -> str:
+    if not reason:
+        return '<p class="unusable">No usable reason given.</p>'
+    return f"<blockquote>{escape(reason)}</blockquote>"
 
 
 def _change(change: float, since: Date) -> str:

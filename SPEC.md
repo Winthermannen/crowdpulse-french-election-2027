@@ -119,9 +119,9 @@ A gap measures disagreement, not who is right, so the scoreboard names no leader
 
 It shows:
 
-- **An opening sentence** with what each forecaster gives the crowd's favourite, and the named candidate on whom jury and crowd differ most;
+- **An opening sentence**, under the date of the latest recorded day, with what each forecaster gives the crowd's favourite, and the named candidate on whom jury and crowd differ most;
 - **The latest day**: every candidate, `Other` included, with the crowd, Claude and DeepSeek on one horizontal scale, and their numbers;
-- **Why**: the jurors' [reasons](#jury-notes) recorded for the latest day, each beside that juror's odds, with how far the jury's average moved since the previous recorded day. If the day has none, the page says so;
+- **Why**: the jurors' [reasons](#jury-notes) recorded for the latest day, each beside that juror's odds, with how far the jury's average moved since the previous recorded day. An empty one shows as "No usable reason given". A line says that the AI models wrote them and that nobody checked the facts; it also stands with the reasons of earlier days. If the day has none, the page says so;
 - **Over time**: one chart per candidate, `Other` included, with the crowd, Claude and DeepSeek on the same axes and a date scale. The candidates to whom any forecaster has ever given 10% share one scale, and the others share a smaller one. Hovering over a day shows its numbers, a pale line bridges days without a record, and a candidate who is no longer recorded has the last date beside the name. The date axis covers at least 21 days, so a young chart leaves room for the days to come;
 - **The gap** (`ai_avg - crowd_prob`, in percentage points) for every candidate of the latest day, on that day and over time, with the [alert line](#divergence-alert) marked at +3 and -3 points, and the mean absolute gap over all recorded days;
 - **Every recorded day**, latest first, in a table with the crowd, each juror's own answer, the jury's average and the gap, the crowd's favourite first, and the reasons recorded for earlier days. Only the latest day is open, and days before the latest 14 are folded together;
@@ -391,11 +391,12 @@ A juror answers with JSON: `{"forecasts": [{"candidate": "Marine Le Pen", "proba
 
 - it names every entry of `data/candidates.json`, `Other` included, exactly once and spelled the same, and nobody else;
 - each probability is a number from 0 to 1;
-- each reason has 1 to 600 characters and is not blank. The prompt asks for one or two sentences and at most 40 words; the limit is far above that, because breaking it costs the whole answer;
 - the probabilities sum to 1 within 0.001, the ledger's own tolerance, which leaves room for rounding to four decimals;
 - it has no other or repeated fields and no text around the JSON.
 
 An answer that breaks a rule is rejected whole. It is never rescaled, completed or trimmed, because the result would be a forecast that the juror did not make. A list is used rather than one JSON field per name, because a repeated name would silently overwrite the first one.
+
+**Reasons are the exception.** The prompt asks for one or two sentences and at most 40 words. A reason that is missing, not text, blank or longer than 600 characters becomes an empty reason, and the rest of the answer counts as usual: a missing explanation must not cost the day's forecast. It is not cut to size, because half a reason could say something else. The juror is not asked again for it.
 
 ### Retries
 
@@ -450,7 +451,7 @@ date,candidate,claude,deepseek
 | Column | Meaning |
 | --- | --- |
 | `date`, `candidate` | As in the ledger, which holds the odds that the row explains |
-| `claude`, `deepseek` | Each juror's own reason for its own probability, one or two sentences, as the juror wrote it |
+| `claude`, `deepseek` | Each juror's own reason for its own probability, one or two sentences, as the juror wrote it. Empty if the juror gave no [usable reason](#answer) |
 
 **Whose odds are explained**, by the jury's average (`ai_avg`):
 

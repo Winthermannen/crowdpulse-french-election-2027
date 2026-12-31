@@ -24,7 +24,10 @@ class JuryForecast(BaseModel):
 
 @dataclass(frozen=True)
 class JuryReasons:
-    """Why each juror gave one candidate its probability, in the juror's own words."""
+    """Why each juror gave one candidate its probability, in the juror's own words.
+
+    A reason is empty if the juror gave none that can be used.
+    """
 
     candidate: str
     claude: str

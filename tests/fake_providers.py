@@ -32,6 +32,7 @@ def answer(reasons="Polls and party news point this way.", **changes):
         "le_pen": "Marine Le Pen",
         "bardella": "Jordan Bardella",
         "philippe": "Édouard Philippe",
+        "attal": "Gabriel Attal",
         "other": "Other",
     }
     chances = {"Marine Le Pen": 0.5, "Jordan Bardella": 0.3, "Other": 0.2}

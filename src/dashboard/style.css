@@ -71,6 +71,7 @@ tbody tr:last-child { border-bottom: 1px solid var(--rule); }
 
 #top { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 64px; padding-block: 32px 64px; }
 h1 { font-size: 1.125rem; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.asof { margin-top: 4px; font-weight: 700; }
 .answer {
   margin-top: 12px;
   font-size: 3.25rem;
@@ -129,6 +130,9 @@ h1 { font-size: 1.125rem; font-weight: 600; line-height: 1.4; color: var(--muted
 .argument h4 { display: flex; align-items: center; gap: 6px; font-size: 0.9375rem; font-weight: 500; }
 .argument h4 strong { font-weight: 800; }
 blockquote { margin-top: 8px; font: 1.1875rem/1.5 var(--serif); text-wrap: pretty; overflow-wrap: break-word; }
+.unchecked { margin-bottom: 16px; }
+.intro + .unchecked { margin-top: -16px; }
+.unusable { margin-top: 8px; color: var(--muted); }
 .empty { padding: 20px 24px; background: var(--wash); }
 
 /* --- Over time --- */

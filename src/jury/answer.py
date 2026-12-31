@@ -11,6 +11,8 @@ from pydantic import (
     Field,
     ValidationError,
     ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
     model_validator,
 )
 
@@ -19,9 +21,18 @@ MAX_TOTAL_ERROR = 0.001  # room for probabilities rounded to four decimals
 ROUNDING_ERROR = 1e-9
 
 Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
-# The prompt asks for 40 words. The limit is far above that, because a reason that breaks it costs
-# the juror's whole answer.
-Reason = Annotated[str, Field(max_length=600, pattern=r"\S")]
+
+
+def _usable_or_empty(value: object, check: ValidatorFunctionWrapHandler) -> str:
+    """Drop a reason that breaks the rules, because it must not cost the forecast it explains."""
+    try:
+        return check(value)
+    except ValidationError:
+        return ""
+
+
+# The prompt asks for 40 words. The limit only stops a text that is no short reason at all.
+Reason = Annotated[str, Field(max_length=600, pattern=r"\S"), WrapValidator(_usable_or_empty)]
 
 
 def sum_to_one(probabilities: Iterable[float]) -> bool:
@@ -40,7 +51,7 @@ class CandidateForecast(BaseModel):
 
     candidate: str
     probability: Probability
-    reason: Reason
+    reason: Reason = ""  # empty when the juror gave none that can be used
 
 
 class Answer(BaseModel):
@@ -66,8 +77,9 @@ class Answer(BaseModel):
 def parse_answer(text: str, candidates: Sequence[str]) -> dict[str, CandidateForecast]:
     """Return each candidate's probability and reason exactly as the juror gave them.
 
-    Anything else is an `InvalidAnswer`. Nothing is rescaled, filled in or dropped: a repaired
-    answer would be recorded as a forecast that the juror never made.
+    Anything else is an `InvalidAnswer`. No probability is rescaled, filled in or dropped: a
+    repaired answer would be recorded as a forecast that the juror never made. Only a reason that
+    cannot be used is left out, as an empty text.
     """
     try:
         fields = json.loads(text, object_pairs_hook=_without_repeats)

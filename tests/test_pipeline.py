@@ -119,6 +119,37 @@ def test_a_later_day_adds_a_candidate_that_moved_since_the_previous_one(run, led
     assert explained == ["Marine Le Pen", "Jordan Bardella", "Édouard Philippe", "Other"]
 
 
+def test_a_move_is_measured_from_the_previous_recorded_day_and_not_the_first(run, ledger, network):
+    days = [
+        {"le_pen": 0.40, "bardella": 0.28, "philippe": 0.20, "attal": 0.02, "other": 0.10},
+        {"le_pen": 0.40, "bardella": 0.28, "philippe": 0.20, "attal": 0.10, "other": 0.02},
+        {"le_pen": 0.32, "bardella": 0.28, "philippe": 0.20, "attal": 0.10, "other": 0.10},
+    ]
+    for number, chances in enumerate(days):
+        network.answers[CLAUDE] = claude_says(answer(**chances))
+        network.answers[DEEPSEEK] = deepseek_says(answer(**chances))
+        run(NOW + timedelta(days=number))
+
+    # Since the first day Attal is up 8 points and Other is where it was. Since the second day
+    # Attal is where he was and Other is up 8 points.
+    explained = [name for date, name, *_ in notes(ledger) if date == "2026-12-28"]
+    assert explained == ["Marine Le Pen", "Jordan Bardella", "Édouard Philippe", "Other"]
+
+
+def test_a_day_with_an_unusable_reason_is_recorded_with_an_empty_one(run, ledger, network):
+    network.answers[DEEPSEEK] = deepseek_says(answer({"Marine Le Pen": " "}))
+
+    run()
+
+    assert len(rows(ledger)) == len(TRACKED)
+    assert notes(ledger)[1] == (
+        "2026-12-26",
+        "Marine Le Pen",
+        "Polls and party news point this way.",
+        "",
+    )
+
+
 def test_reasons_that_cannot_be_written_lose_neither_the_day_nor_its_alert(
     run, ledger, live_email, network
 ):

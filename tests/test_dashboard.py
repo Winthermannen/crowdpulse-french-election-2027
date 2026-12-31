@@ -16,6 +16,7 @@ from mcp_server.jury_notes import append_notes, notes_beside
 from mcp_server.ledger import COLUMNS, Snapshot, append_snapshot
 
 CANDIDATES = ("Marine Le Pen", "Édouard Philippe", "Other")
+UNCHECKED = "Written by the AI models and not fact-checked."
 SAME = dict.fromkeys(("crowd_prob", "ai_claude", "ai_deepseek"), (0.5, 0.3, 0.2))
 
 
@@ -116,10 +117,15 @@ def test_before_the_first_run_it_says_that_nothing_is_recorded(page):
 def test_the_page_opens_with_what_each_forecaster_says_about_the_crowds_favourite(ledger, page):
     record_two_days(ledger)
 
-    lede = words(section(page(), "top"))
+    text = page()
 
+    assert "CrowdPulse Latest" in words(text)  # the day may be over by the time it is read
+    lede = words(section(text, "top"))
     assert "Who will win the French presidency in 2027?" in lede
-    assert "The crowd gives Édouard Philippe a 50% chance. Claude says 49%, DeepSeek 49%." in lede
+    assert (
+        "As of 29 December 2026 The crowd gives Édouard Philippe a 50% chance. "
+        "Claude says 49%, DeepSeek 49%."
+    ) in lede
 
 
 def test_the_largest_split_is_named_without_saying_who_is_right(ledger, page):
@@ -255,6 +261,7 @@ def explain(ledger, date, *names):
 
 
 def test_the_latest_days_reasons_stand_beside_each_jurors_odds(ledger, page):
+    record(ledger, "2026-12-26", **SAME)
     record_two_days(ledger)
     explain(ledger, "2026-12-27", "Other")
     explain(ledger, "2026-12-29", "Édouard Philippe", "Marine Le Pen")
@@ -285,7 +292,34 @@ def test_an_earlier_days_reasons_stay_with_that_day(ledger, page):
 def test_a_day_without_reasons_says_so(ledger, page):
     record(ledger, "2026-12-27", **SAME)
 
-    assert "No reasons are recorded for 27 December 2026" in words(section(page(), "why"))
+    text = page()
+
+    assert "No reasons are recorded for 27 December 2026" in words(section(text, "why"))
+    assert UNCHECKED not in words(text)  # there is nothing to warn about
+
+
+def test_reasons_are_labelled_as_unchecked_ai_text_wherever_they_stand(ledger, page):
+    record_two_days(ledger)
+    explain(ledger, "2026-12-27", "Marine Le Pen")
+    explain(ledger, "2026-12-29", "Édouard Philippe")
+
+    text = page()
+
+    assert UNCHECKED in words(section(text, "why"))
+    assert UNCHECKED in words(day_of(text, "2026-12-27"))
+
+
+def test_an_unusable_reason_is_named_as_such_beside_the_odds(ledger, page):
+    record(ledger, "2026-12-27", **SAME)
+    append_notes(
+        notes_beside(ledger),
+        datetime.date(2026, 12, 27),
+        [JuryReasons("Marine Le Pen", "", "She leads.")],
+    )
+
+    why = words(section(page(), "why"))
+
+    assert "Claude 50% No usable reason given. DeepSeek 50% She leads." in why
 
 
 def test_a_reason_cannot_add_markup(ledger, page):

@@ -333,10 +333,6 @@ def with_entry(**entry):
         (answer(le_pen=float("nan")), "finite number"),
         (answer() | {"comment": "Close race."}, "comment"),
         (with_entry(candidate="Other"), "probability"),
-        (answer({"Marine Le Pen": ""}), "reason"),
-        (answer({"Marine Le Pen": " \n "}), "reason"),
-        (answer({"Marine Le Pen": None}), "reason"),
-        (answer({"Marine Le Pen": "long " * 121}), "at most 600"),
         ({"Marine Le Pen": 1.0}, "forecasts"),
         (f"```json\n{json.dumps(answer())}\n```", "Invalid JSON"),
         (json.dumps(answer())[:-20], "Invalid JSON"),
@@ -361,6 +357,50 @@ def test_an_invalid_answer_is_rejected_after_three_attempts(
 
     assert len(providers.sent_to(url)) == 3
     assert waits == [5, 30]
+
+
+def without_a_reason(name):
+    written = answer()
+    for forecast in written["forecasts"]:
+        if forecast["candidate"] == name:
+            del forecast["reason"]
+    return written
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        without_a_reason("Marine Le Pen"),
+        answer({"Marine Le Pen": None}),
+        answer({"Marine Le Pen": ""}),
+        answer({"Marine Le Pen": " \n "}),
+        answer({"Marine Le Pen": "x" * 601}),
+        answer({"Marine Le Pen": ["She leads."]}),
+        # Half of a surrogate pair is legal in JSON, but no file can hold it.
+        json.dumps(answer({"Marine Le Pen": "She leads \ud83d"})),
+    ],
+    ids=["missing", "null", "empty", "blank", "overlong", "not text", "half a character"],
+)
+@pytest.mark.parametrize(
+    ("url", "says", "juror"), [(CLAUDE, claude_says, "claude"), (DEEPSEEK, deepseek_says, "deepseek")]
+)
+def test_an_unusable_reason_costs_only_itself(providers, url, says, juror, content):
+    providers.answers[url] = says(content)
+
+    verdict = run_jury(TRACKED, NEWS, sleep=lambda seconds: None)
+
+    assert len(providers.sent_to(url)) == 1  # not asked again
+    le_pen = TRACKED.index("Marine Le Pen")
+    assert getattr(verdict.forecasts[le_pen], f"ai_{juror}") == 0.5
+    assert getattr(verdict.reasons[le_pen], juror) == ""
+    others = [getattr(r, juror) for r in verdict.reasons if r.candidate != "Marine Le Pen"]
+    assert all(others)
+
+
+def test_a_reason_of_600_characters_is_kept(providers):
+    providers.answers[CLAUDE] = claude_says(answer("x" * 600))
+
+    assert run_jury(TRACKED, NEWS).reasons[0].claude == "x" * 600
 
 
 def test_probabilities_rounded_to_four_decimals_are_accepted_unchanged(run, providers):
