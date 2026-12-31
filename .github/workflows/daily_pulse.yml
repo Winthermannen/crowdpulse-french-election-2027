@@ -63,6 +63,8 @@ jobs:
           ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
           ALERT_EMAIL_FROM: ${{ secrets.ALERT_EMAIL_FROM }}
           # A manual run follows its input, a scheduled run the repository variable.
+          # The Pages address of this repository, unless the variable names another (a custom domain).
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
           DRY_RUN: ${{ inputs.dry_run || vars.DRY_RUN || 'true' }}
 
       # The next two steps also run after a failure: when only the alert failed, the snapshot is

@@ -34,7 +34,7 @@ The threshold is 3 absolute percentage points, inclusive, and is not a relative 
 
 - **One email per run**, consolidating every flagged candidate. If no candidate is flagged, send nothing.
 - **Per flagged candidate**: `candidate`, `crowd_prob`, `ai_avg`, `diff`, `ai_claude`, `ai_deepseek`. `diff` is `ai_avg - crowd_prob`, so it is positive when the jury is higher.
-- **Once per email**: the day's `news_summary`.
+- **Once per email**: the day's `news_summary`, then, if the `DASHBOARD_URL` setting is not empty, a last line `Dashboard: <url>` that links to the [dashboard](#dashboard). Without the setting the email has no such line and is otherwise the same. The threshold, the idempotency key and the rest of the format do not change.
 - **Content comes from the ledger**: the alert covers the forecasts recorded for a date, so the email always matches the record.
 - **`DRY_RUN=true`** logs the full payload instead of sending. It is required for local runs, and for any test that does not replace the network with a fake. Only an explicit `DRY_RUN=false` sends; a missing or misspelt value counts as true.
 
@@ -136,6 +136,7 @@ It shows:
 | Secret | `DEEPSEEK_API_KEY` | From the first run. Without it, or without the Claude one, every run fails and records nothing |
 | Secret | `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | Once emails are to be sent |
 | Setting | Pages source | Once, under Settings > Pages: set the source to "GitHub Actions". Without it the deploy job fails and the page is not published |
+| Variable | `DASHBOARD_URL` | Optional. The scheduled workflow sets `DASHBOARD_URL` to `https://<owner>.github.io/<repository>/`, derived from the repository, so that the alert links to the dashboard. Set this variable to override it, for example for a custom domain |
 | Variable | `DRY_RUN` | Set it to `false` to let the scheduled runs send emails. Without it they only log them |
 
 - **Claude Code**: the workflow installs `@anthropic-ai/claude-code` at the pinned version `2.1.358` with npm, puts it on `PATH`, and stops if `claude --version` says anything else. Chosen on 2026-12-26 because it was the newest release, published 2026-12-24, and Opus 5.6 needs 2.1.354 or later. It was installed from npm in a scratch folder, and it accepted every flag the juror passes. It needs Node, which GitHub's runner image has installed, so the workflow does not set it up. The install pins the version, not the packages it pulls in. To change the version, edit the workflow and this line together, then try the juror again: a newer one may change what the flags do. The step runs every day, even with an API key, and takes about a minute.
