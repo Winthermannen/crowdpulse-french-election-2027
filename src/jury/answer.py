@@ -19,6 +19,9 @@ MAX_TOTAL_ERROR = 0.001  # room for probabilities rounded to four decimals
 ROUNDING_ERROR = 1e-9
 
 Probability = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+# The prompt asks for 40 words. The limit is far above that, because a reason that breaks it costs
+# the juror's whole answer.
+Reason = Annotated[str, Field(max_length=600, pattern=r"\S")]
 
 
 def sum_to_one(probabilities: Iterable[float]) -> bool:
@@ -37,6 +40,7 @@ class CandidateForecast(BaseModel):
 
     candidate: str
     probability: Probability
+    reason: Reason
 
 
 class Answer(BaseModel):
@@ -59,8 +63,8 @@ class Answer(BaseModel):
         return self
 
 
-def parse_answer(text: str, candidates: Sequence[str]) -> dict[str, float]:
-    """Return each candidate's probability exactly as the juror gave it.
+def parse_answer(text: str, candidates: Sequence[str]) -> dict[str, CandidateForecast]:
+    """Return each candidate's probability and reason exactly as the juror gave them.
 
     Anything else is an `InvalidAnswer`. Nothing is rescaled, filled in or dropped: a repaired
     answer would be recorded as a forecast that the juror never made.
@@ -73,7 +77,7 @@ def parse_answer(text: str, candidates: Sequence[str]) -> dict[str, float]:
         raise InvalidAnswer("; ".join(problems)) from error
     except (ValueError, RecursionError) as error:
         raise InvalidAnswer(f"Invalid JSON: {error}") from error
-    return {forecast.candidate: forecast.probability for forecast in answer.forecasts}
+    return {forecast.candidate: forecast for forecast in answer.forecasts}
 
 
 def _without_repeats(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -88,15 +92,16 @@ def answer_schema(candidates: Sequence[str]) -> dict[str, object]:
     """Return the JSON Schema for the providers that can enforce one.
 
     It uses only keywords that both Claude and DeepSeek accept, so the limits on numbers, on
-    repeated names and on the total are left to `parse_answer`.
+    reasons, on repeated names and on the total are left to `parse_answer`.
     """
     forecast = {
         "type": "object",
         "properties": {
             "candidate": {"type": "string", "enum": list(candidates)},
             "probability": {"type": "number"},
+            "reason": {"type": "string"},
         },
-        "required": ["candidate", "probability"],
+        "required": ["candidate", "probability", "reason"],
         "additionalProperties": False,
     }
     return {

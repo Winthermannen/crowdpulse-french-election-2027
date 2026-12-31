@@ -3,6 +3,7 @@
 import csv
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -14,6 +15,7 @@ from fake_providers import (
     FakeProviders,
     answer,
     claude_says,
+    deepseek_says,
     failure,
 )
 
@@ -82,6 +84,66 @@ def test_a_run_records_the_crowd_and_the_jury_for_the_day(run, ledger, network):
     assert float(le_pen["ai_avg"]) == pytest.approx(0.47)
 
 
+def notes(ledger):
+    with ledger.with_name("jury_notes.csv").open(encoding="utf-8", newline="") as file:
+        return [tuple(row) for row in csv.reader(file)]
+
+
+def test_a_run_records_why_the_jury_rates_the_three_highest_as_it_does(run, ledger, network):
+    chances = {"le_pen": 0.4, "bardella": 0.3, "philippe": 0.2, "other": 0.1}
+    network.answers[CLAUDE] = claude_says(answer("Claude's view.", **chances))
+    network.answers[DEEPSEEK] = deepseek_says(answer("DeepSeek's view.", **chances))
+
+    run()
+
+    assert notes(ledger) == [
+        ("date", "candidate", "claude", "deepseek"),
+        ("2026-12-26", "Marine Le Pen", "Claude's view.", "DeepSeek's view."),
+        ("2026-12-26", "Jordan Bardella", "Claude's view.", "DeepSeek's view."),
+        ("2026-12-26", "Édouard Philippe", "Claude's view.", "DeepSeek's view."),
+    ]
+
+
+def test_a_later_day_adds_a_candidate_that_moved_since_the_previous_one(run, ledger, network):
+    chances = {"le_pen": 0.4, "bardella": 0.3, "philippe": 0.2, "other": 0.1}
+    network.answers[CLAUDE] = claude_says(answer(**chances))
+    network.answers[DEEPSEEK] = deepseek_says(answer(**chances))
+    run()
+    chances |= {"le_pen": 0.32, "other": 0.18}
+    network.answers[CLAUDE] = claude_says(answer(**chances))
+    network.answers[DEEPSEEK] = deepseek_says(answer(**chances))
+
+    run(NOW + timedelta(days=3))
+
+    explained = [name for date, name, *_ in notes(ledger) if date == "2026-12-29"]
+    assert explained == ["Marine Le Pen", "Jordan Bardella", "Édouard Philippe", "Other"]
+
+
+def test_reasons_that_cannot_be_written_lose_neither_the_day_nor_its_alert(
+    run, ledger, live_email, network
+):
+    ledger.with_name("jury_notes.csv").symlink_to("nowhere/jury_notes.csv")
+
+    with pytest.raises(SystemExit, match="2026-12-26 is recorded, but its reasons are not"):
+        run()
+
+    assert len(rows(ledger)) == len(TRACKED)
+    assert len(network.sent_to(RESEND)) == 1
+
+
+def test_no_earlier_day_or_reason_reaches_a_juror(run, network):
+    network.answers[CLAUDE] = claude_says(answer("The verdict on appeal decides it."))
+    run()
+
+    run(NOW + timedelta(days=1))
+
+    for url in JURORS:
+        _, second = network.sent_to(url)
+        text = json.dumps(second, ensure_ascii=False)
+        assert "verdict on appeal" not in text
+        assert not re.search("0[.][35]|previous|yesterday|jury", text)
+
+
 def test_the_jurors_are_asked_the_same_whatever_the_market_says(run, network, tmp_path):
     """The odds are fetched first, so this proves that they do not leak into the prompt."""
     run()
@@ -91,7 +153,8 @@ def test_the_jurors_are_asked_the_same_whatever_the_market_says(run, network, tm
         if (price := prices.get(market["groupItemTitle"])) is not None:
             market["outcomePrices"] = json.dumps([str(price), str(1 - price)])
     network.answers[EVENT_URL] = event
-    other_ledger = tmp_path / "other.csv"
+    other_ledger = tmp_path / "other" / "predictions.csv"
+    other_ledger.parent.mkdir()
     other_ledger.write_bytes((ROOT / "data/predictions.csv").read_bytes().splitlines(True)[0])
 
     main(other_ledger, clock=lambda: NOW, sleep=lambda seconds: None)
@@ -168,6 +231,7 @@ def test_a_failed_juror_means_nothing_is_recorded_or_sent(run, ledger, live_emai
         run()
 
     assert ledger.read_bytes() == before
+    assert not ledger.with_name("jury_notes.csv").exists()
     assert not network.sent_to(RESEND)
 
 
@@ -190,7 +254,7 @@ def test_a_recorded_day_that_cannot_be_read_back_is_reported(run, ledger):
         run()
 
 
-@pytest.mark.parametrize("broken", ["odds", "odds network", "news", "ledger"])
+@pytest.mark.parametrize("broken", ["odds", "odds network", "news", "ledger", "notes"])
 def test_the_jury_is_not_paid_for_a_day_that_cannot_be_recorded(run, ledger, network, broken):
     if broken == "odds":
         network.answers[EVENT_URL] = b"{}"
@@ -198,6 +262,8 @@ def test_the_jury_is_not_paid_for_a_day_that_cannot_be_recorded(run, ledger, net
         network.answers[EVENT_URL] = failure(503)
     elif broken == "news":
         network.answers |= {feed.url: b"<rss/>" for feed in FEEDS}
+    elif broken == "notes":
+        ledger.with_name("jury_notes.csv").write_text("not,the,header\n", encoding="utf-8")
     else:
         ledger.write_text("date,candidate\n", encoding="utf-8")
     before = ledger.read_bytes()

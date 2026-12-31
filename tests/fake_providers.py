@@ -23,14 +23,28 @@ KEYS = {
 }
 
 
-def answer(**changes):
-    """An answer as a juror writes it: Le Pen 0.5, Bardella 0.3, Other 0.2, except `changes`."""
-    names = {"le_pen": "Marine Le Pen", "bardella": "Jordan Bardella", "other": "Other"}
+def answer(reasons="Polls and party news point this way.", **changes):
+    """An answer as a juror writes it: Le Pen 0.5, Bardella 0.3, Other 0.2, except `changes`.
+
+    `reasons` is one text for every candidate, or a dict of the texts that differ, by name.
+    """
+    names = {
+        "le_pen": "Marine Le Pen",
+        "bardella": "Jordan Bardella",
+        "philippe": "Édouard Philippe",
+        "other": "Other",
+    }
     chances = {"Marine Le Pen": 0.5, "Jordan Bardella": 0.3, "Other": 0.2}
     chances |= {names[key]: value for key, value in changes.items()}
+    given = reasons if isinstance(reasons, dict) else dict.fromkeys(TRACKED, reasons)
     return {
         "forecasts": [
-            {"candidate": name, "probability": chances.get(name, 0.0)} for name in TRACKED
+            {
+                "candidate": name,
+                "probability": chances.get(name, 0.0),
+                "reason": given.get(name, "Nothing in the news moves this."),
+            }
+            for name in TRACKED
         ]
     }
 

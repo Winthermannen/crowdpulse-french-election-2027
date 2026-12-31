@@ -1,5 +1,6 @@
-"""One candidate's chances according to the jury."""
+"""What the jury says about the candidates."""
 
+from dataclasses import dataclass
 from statistics import fmean
 
 from pydantic import BaseModel, ConfigDict
@@ -19,3 +20,20 @@ class JuryForecast(BaseModel):
     @property
     def ai_avg(self) -> float:
         return fmean((self.ai_claude, self.ai_deepseek))
+
+
+@dataclass(frozen=True)
+class JuryReasons:
+    """Why each juror gave one candidate its probability, in the juror's own words."""
+
+    candidate: str
+    claude: str
+    deepseek: str
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """The jury's answer: one forecast and one pair of reasons per candidate, in the same order."""
+
+    forecasts: list[JuryForecast]
+    reasons: list[JuryReasons]

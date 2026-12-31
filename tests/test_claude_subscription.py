@@ -47,7 +47,7 @@ def waits():
 
 @pytest.fixture
 def run(waits):
-    return lambda news=NEWS: run_jury(TRACKED, news, sleep=waits.append)
+    return lambda news=NEWS: run_jury(TRACKED, news, sleep=waits.append).forecasts
 
 
 def option(argv, name):

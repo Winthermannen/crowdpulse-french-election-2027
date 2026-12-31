@@ -1,0 +1,205 @@
+/* Laid out for a desktop screen, 1160px wide. The three forecasters have one colour each, and
+   nothing else on the page uses those colours. */
+
+@font-face {
+  font-family: "Libre Franklin";
+  src: url(fonts/libre-franklin-latin-wght-normal.woff2) format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url(fonts/source-serif-4-latin-wght-normal.woff2) format("woff2");
+  font-weight: 200 900;
+}
+
+:root {
+  color-scheme: light;
+  --crowd: #1f2a44;
+  --claude: #d9480f;
+  --deepseek: #2b6fe0;
+  --ink: #15181e;
+  --muted: #5b626e;
+  --rule: #d5d9e0;
+  --grid: #e6e9ee;
+  --track: #cfd5de;
+  --wash: #f3f5f8;
+  --sans: "Libre Franklin", "Franklin Gothic Medium", "Helvetica Neue", Arial, sans-serif;
+  --serif: "Source Serif 4", Charter, Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { margin: 0; background: #fff; color: var(--ink); font: 1rem/1.5 var(--sans); }
+header, main { max-width: 1208px; margin-inline: auto; padding-inline: 24px; }
+a { color: inherit; text-decoration-color: var(--track); text-underline-offset: 0.2em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--deepseek); outline-offset: 3px; }
+.defs { position: absolute; width: 0; height: 0; }
+.crowd { --series: var(--crowd); }
+.claude { --series: var(--claude); }
+.deepseek { --series: var(--deepseek); }
+.mark { width: 18px; height: 18px; flex-shrink: 0; overflow: visible; vertical-align: -0.2em; }
+.mark, use { fill: var(--series); stroke: #fff; stroke-width: 2px; paint-order: stroke; }
+
+/* --- Masthead --- */
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 32px; padding-block: 18px; }
+header a { text-decoration: none; }
+.wordmark { font-size: 1.25rem; font-weight: 850; letter-spacing: -0.02em; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+nav a, .code { font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+.code { margin-inline-start: auto; }
+
+/* --- Sections --- */
+
+section { border-top: 3px solid var(--ink); padding-block: 20px 72px; }
+h1, h2, h3, h4, p, dl, dd, figure, blockquote { margin: 0; }
+h1, h2 { text-wrap: balance; }
+h2 { font-size: 2rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+.intro { max-width: 68ch; margin-block: 8px 28px; font: 1.1875rem/1.5 var(--serif); text-wrap: pretty; }
+.note { max-width: 78ch; margin-top: 16px; font-size: 0.875rem; color: var(--muted); text-wrap: pretty; }
+b { font-weight: 750; }
+
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0 0 0 16px; text-align: end; font-weight: 400; white-space: nowrap; }
+th:first-child, td:first-child { padding-inline-start: 0; text-align: start; }
+thead th { padding-block: 8px; font-size: 0.875rem; font-weight: 600; vertical-align: bottom; }
+tbody tr { border-top: 1px solid var(--rule); }
+tbody tr:last-child { border-bottom: 1px solid var(--rule); }
+.grid { stroke: var(--grid); }
+
+/* --- The opening --- */
+
+#top { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 64px; padding-block: 32px 64px; }
+h1 { font-size: 1.125rem; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.answer {
+  margin-top: 12px;
+  font-size: 3.25rem;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.answer span { display: block; }
+.answer strong { font-weight: 800; }
+.who { font-weight: 800; white-space: nowrap; }
+.split { max-width: 34em; margin-top: 28px; font: 1.375rem/1.45 var(--serif); text-wrap: pretty; }
+.split .who { font-weight: 650; }
+.recorded { margin-top: 20px; font-size: 0.875rem; color: var(--muted); }
+.forecasters { align-self: end; }
+.forecasters > div { padding-block: 12px; border-top: 1px solid var(--rule); }
+.forecasters dt { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.forecasters dd { font: 1rem/1.45 var(--serif); }
+.forecasters .rule { border-top-color: var(--ink); }
+
+/* --- Three forecasts, one scale --- */
+
+.standings th:first-child { width: 210px; }
+.standings td { width: 92px; }
+.standings .plot { width: auto; padding-inline: 16px; }
+.standings tbody th, .standings tbody td { height: 46px; }
+.standings .average { font-weight: 700; }
+.standings thead .mark { margin-inline-end: 2px; }
+.strip { position: relative; height: 46px; }
+/* One line per step of the axis, continued from row to row. */
+.strip {
+  background: linear-gradient(to right, var(--grid) 1px, transparent 1px) 0 0 / calc(100% / var(--lines)) 100%;
+  border-inline-end: 1px solid var(--grid);
+}
+.strip-axis { position: relative; height: 1.25rem; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.strip-axis span { position: absolute; transform: translateX(-50%); }
+.range { position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--track); }
+.spot { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px; }
+.spot .mark { display: block; width: 22px; height: 22px; }
+
+/* --- The jury's reasons --- */
+
+.argument {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px;
+  padding-block: 24px;
+  border-top: 1px solid var(--rule);
+}
+.argument h3 { font-size: 1.25rem; font-weight: 400; line-height: 1.25; }
+.odds { margin-top: 8px; font-size: 0.9375rem; }
+.odds strong { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+.aside, .change { font-size: 0.875rem; color: var(--muted); }
+.change { margin-top: 8px; }
+.change.sharp { color: var(--ink); font-weight: 700; }
+.argument h4 { display: flex; align-items: center; gap: 6px; font-size: 0.9375rem; font-weight: 500; }
+.argument h4 strong { font-weight: 800; }
+blockquote { margin-top: 8px; font: 1.1875rem/1.5 var(--serif); text-wrap: pretty; overflow-wrap: break-word; }
+.empty { padding: 20px 24px; background: var(--wash); }
+
+/* --- Over time --- */
+
+.panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 28px; }
+.span-2 { grid-column: span 2; }
+.span-3 { grid-column: span 3; }
+figcaption { font-size: 1.0625rem; }
+#trend h3 { margin-top: 48px; font-size: 1.25rem; font-weight: 750; }
+#trend h3 + p { max-width: 78ch; margin-block: 4px 20px; text-wrap: pretty; }
+.trend { display: block; width: 100%; height: auto; font: 12px var(--sans); font-variant-numeric: tabular-nums; }
+.tick { fill: var(--muted); }
+.notch { stroke: var(--muted); }
+.line { fill: none; stroke: var(--series); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.leader { stroke: var(--series); stroke-width: 1.5px; }
+.label { fill: var(--ink); font-size: 13px; stroke: #fff; stroke-width: 4px; paint-order: stroke; }
+.label tspan { font-weight: 750; }
+.day rect { fill: transparent; }
+.day line, .day text { visibility: hidden; }
+.day line { stroke: var(--ink); }
+.day text { fill: var(--ink); font-weight: 600; }
+/* Not only for a mouse: on a touch screen, a tap keeps the numbers in view. */
+.day:hover line, .day:hover text { visibility: visible; }
+
+/* --- The gap --- */
+
+.gaps th:first-child { width: 210px; }
+.gaps td:nth-child(3) { width: 80px; font-weight: 700; }
+.gaps td:last-child, .gaps th:last-child { width: 300px; padding-inline-start: 40px; text-align: start; }
+.sides { display: flex; }
+.sides span { width: 50%; padding-inline: 10px; }
+.sides span:first-child { text-align: end; }
+.sides span:last-child { text-align: start; }
+.gap-bar { position: relative; height: 44px; }
+.gap-bar span { position: absolute; top: 0; bottom: 0; }
+.gap-bar .zero { left: 50%; border-inline-start: 1px solid var(--ink); }
+.gap-bar .alert-line { border-inline-start: 1px dashed var(--muted); }
+.gap-bar .bar { top: 14px; bottom: 14px; background: var(--muted); }
+.gap-trend { display: block; width: 260px; height: 44px; overflow: visible; }
+.alert-band { fill: var(--grid); }
+.gap-trend .zero { stroke: var(--track); }
+.gap-line { fill: none; stroke: var(--ink); stroke-width: 1.5px; stroke-linejoin: round; }
+.gap-trend circle { fill: var(--ink); }
+
+/* --- Every recorded day --- */
+
+details { border-top: 1px solid var(--rule); }
+details[open] { padding-bottom: 32px; }
+summary { padding-block: 14px; cursor: pointer; }
+.date { font-weight: 700; }
+.mean { margin-inline-start: 12px; font-size: 0.875rem; color: var(--muted); }
+.earlier > summary { font-weight: 700; }
+.earlier > details { margin-inline-start: 24px; }
+.figures { max-width: 820px; }
+.figures th, .figures td { padding-block: 5px; }
+.figures + .argument { margin-top: 24px; }
+
+/* --- The sources --- */
+
+.sources th, .sources td { padding-block: 5px; text-align: start; white-space: normal; }
+.sources .category th { padding-block: 24px 6px; font-weight: 750; }
+:target { background: var(--wash); }
+section:target { background: none; }
+
+/* Narrower than the design: nothing may break, but this is no phone layout. */
+@media (max-width: 1000px) {
+  #top, .argument { grid-template-columns: minmax(0, 1fr); }
+  .panels { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+  .standings .plot { min-width: 320px; }
+  .argument { gap: 20px; }
+  .span-2, .span-3 { grid-column: auto; }
+  .answer { font-size: 2.25rem; }
+  .standings, .gaps, .figures, .sources { display: block; overflow-x: auto; }
+}

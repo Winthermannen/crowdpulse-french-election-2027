@@ -7,7 +7,7 @@ Each day it will record, for every tracked candidate, the probability of winning
 - **The crowd**: implied probability from Polymarket.
 - **The AI Jury**: Claude and DeepSeek, each forecasting independently from the latest news, without seeing the market odds or each other's answers.
 
-**[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: every recorded day, the crowd and the jury over time, and the news sources, rebuilt by the daily run.
+**[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: the crowd, Claude and DeepSeek in the same charts, the jurors' reasons for their odds, every recorded day and the news sources, rebuilt by the daily run.
 
 When the jury average and the crowd differ by 3 percentage points or more on any candidate, CrowdPulse sends one consolidated alert email.
 
