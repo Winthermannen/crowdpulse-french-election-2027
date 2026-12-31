@@ -111,7 +111,6 @@ def test_nothing_else_of_the_machine_reaches_the_command(run, subscription, monk
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "other-token")
     monkeypatch.setenv("ANTHROPIC_MODEL", "claude-haiku-5-5")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(ROOT / "data"))
-    monkeypatch.setenv("GEMINI_API_KEY", KEYS["GEMINI_API_KEY"])
     monkeypatch.setenv("DEEPSEEK_API_KEY", KEYS["DEEPSEEK_API_KEY"])
     monkeypatch.setenv("RESEND_API_KEY", "resend-key")
     monkeypatch.setenv("GITHUB_TOKEN", "github-token")
@@ -125,7 +124,7 @@ def test_nothing_else_of_the_machine_reaches_the_command(run, subscription, monk
     assert env["HTTPS_PROXY"] == "http://proxy.example:3128"
     assert env["PATH"].split(":")[0] == str(subscription.folder)
     # Nothing that could send the token or the prompt elsewhere, or add a key or a setting.
-    assert not [name for name in env if name.startswith(("ANTHROPIC_", "GEMINI", "DEEPSEEK"))]
+    assert not [name for name in env if name.startswith(("ANTHROPIC_", "DEEPSEEK"))]
     assert "RESEND_API_KEY" not in env
     assert "GITHUB_TOKEN" not in env
     assert env["CLAUDE_CONFIG_DIR"] != str(ROOT / "data")
@@ -270,7 +269,7 @@ def test_a_failed_claude_juror_means_no_jury_forecast(run, subscription):
     with pytest.raises(JuryError, match="no jury forecast, because of claude:") as raised:
         run()
 
-    assert "gemini" not in str(raised.value)
+    assert "deepseek" not in str(raised.value)
 
 
 @pytest.mark.parametrize("status", [408, 429, 500, 529])

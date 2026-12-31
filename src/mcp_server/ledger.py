@@ -18,10 +18,10 @@ from mcp_server.divergence import Forecast
 DATA = Path(__file__).parents[2] / "data"
 LEDGER = DATA / "predictions.csv"
 COLUMNS = (
-    "date,market_id,question,candidate,crowd_prob,ai_claude,ai_gemini,ai_deepseek,"
+    "date,market_id,question,candidate,crowd_prob,ai_claude,ai_deepseek,"
     "ai_avg,news_summary,actual_outcome"
 ).split(",")
-PROBABILITY_COLUMNS = ("crowd_prob", "ai_claude", "ai_gemini", "ai_deepseek")
+PROBABILITY_COLUMNS = ("crowd_prob", "ai_claude", "ai_deepseek")
 
 
 # Far below the 131,072 characters at which Python's csv module can no longer read a field back.

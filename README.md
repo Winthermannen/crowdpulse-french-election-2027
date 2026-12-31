@@ -5,7 +5,7 @@ CrowdPulse tests the Wisdom of the Crowd against an AI Jury on the 2027 French P
 Each day it will record, for every tracked candidate, the probability of winning according to:
 
 - **The crowd**: implied probability from Polymarket.
-- **The AI Jury**: Claude, Gemini and DeepSeek, each forecasting independently from the latest news, without seeing the market odds or each other's answers.
+- **The AI Jury**: Claude and DeepSeek, each forecasting independently from the latest news, without seeing the market odds or each other's answers.
 
 **[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: every recorded day, the crowd and the jury over time, and the news sources, rebuilt by the daily run.
 

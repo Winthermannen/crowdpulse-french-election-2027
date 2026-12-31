@@ -43,7 +43,7 @@ def _render(days: list[Snapshot]) -> str:
     )
     forecasts = "\n".join(
         f"| {f.candidate} | {f.crowd_prob:.2%} | {f.ai_avg:.2%} | {points(f.diff)} "
-        f"| {f.ai_claude:.2%} | {f.ai_gemini:.2%} | {f.ai_deepseek:.2%} |"
+        f"| {f.ai_claude:.2%} | {f.ai_deepseek:.2%} |"
         for f in sorted(latest.forecasts, key=lambda f: f.crowd_prob, reverse=True)
     )
     history = "\n".join(
@@ -62,8 +62,8 @@ def _render(days: list[Snapshot]) -> str:
 
 The gap is the AI jury's average minus the crowd, in percentage points.
 
-| Candidate | Crowd | AI jury | Gap | Claude | Gemini | DeepSeek |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Candidate | Crowd | AI jury | Gap | Claude | DeepSeek |
+| --- | ---: | ---: | ---: | ---: | ---: |
 {forecasts}
 
 Diverging by {THRESHOLD * 100:g} points or more: {flagged or "nobody"}.

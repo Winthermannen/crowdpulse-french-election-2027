@@ -1,4 +1,4 @@
-"""The three jurors. SPEC.md, "AI jury", records where each API was verified."""
+"""The two jurors. SPEC.md, "AI jury", records where each API was verified."""
 
 import json
 import logging
@@ -86,42 +86,6 @@ class Claude:
             raise JurorError(f"unexpected response: {error!r}") from error
 
 
-class Gemini:
-    name = "gemini"
-    model = "gemini-4-carbon"
-    url = "https://generativelanguage.googleapis.com/v1/interactions"
-
-    def ask(self, prompt: str, schema: dict[str, object]) -> str:
-        response = _post(
-            self.url,
-            {"x-goog-api-key": _key("GEMINI_API_KEY")},
-            {
-                "model": self.model,
-                "input": prompt,
-                "generation_config": {"thinking_level": "medium"},
-                "response_format": {
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": schema,
-                },
-                "store": False,  # by default Google keeps the conversation
-            },
-        )
-        try:
-            if response["status"] != "completed":
-                raise JurorError(f"stopped with {response['status']}: {response.get('errors')}")
-            logger.info("%s answered with %s", self.name, response.get("model"))
-            return "".join(
-                content["text"]
-                for step in response["steps"]
-                if step["type"] == "model_output"
-                for content in step["content"]
-                if content["type"] == "text"
-            )
-        except (KeyError, TypeError) as error:
-            raise JurorError(f"unexpected response shape: {error!r}") from error
-
-
 class DeepSeek:
     name = "deepseek"
     model = "deepseek-flash"
@@ -155,7 +119,7 @@ class DeepSeek:
             raise JurorError(f"unexpected response shape: {error!r}") from error
 
 
-JURORS: tuple[Juror, ...] = (Claude(), Gemini(), DeepSeek())
+JURORS: tuple[Juror, ...] = (Claude(), DeepSeek())
 
 
 def _key(name: str) -> str:

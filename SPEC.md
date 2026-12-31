@@ -9,7 +9,7 @@ Prediction markets aggregate many people's beliefs into one price. Frontier AI m
 **Core question:** does the human crowd or an AI Jury assign better probabilities to who wins the 2027 French Presidential Election?
 
 - **Crowd**: the implied probability from Polymarket, the only market source.
-- **AI Jury**: three jurors (Claude, Gemini, DeepSeek), each returning a probability distribution over the tracked candidates.
+- **AI Jury**: two jurors (Claude, DeepSeek), each returning a probability distribution over the tracked candidates.
 
 ## Anti-anchoring rule
 
@@ -18,7 +18,7 @@ Prediction markets aggregate many people's beliefs into one price. Frontier AI m
 - A juror's input is limited to the candidate names, the day's news, and the forecasting instructions.
 - Each juror is queried in its own fresh context, with no access to the MCP tools, the ledger, the README scoreboard, or past forecasts. For Claude on a subscription, [that means](#claude-on-a-subscription) a `claude -p` that starts in an empty folder with an empty home, no tools, no MCP servers and no stored session.
 - The jury interface accepts no odds, so a leak requires changing its signature. The jury's code does not import the Polymarket fetcher or the ledger.
-- News can itself quote betting odds or prediction markets. `fetch_headlines` drops every such item whole (see [News source](#news-source)), so jurors must get news only through it. It also drops items that name a juror's model (DeepSeek, Gemini, Anthropic, or Claude beside a mention of AI), because "Gemini predicts…" is another juror's guess.
+- News can itself quote betting odds or prediction markets. `fetch_headlines` drops every such item whole (see [News source](#news-source)), so jurors must get news only through it. It also drops items that name an AI model (DeepSeek, Gemini, Anthropic, or Claude beside a mention of AI), because "Gemini predicts…" is another AI's guess, which is no news. Gemini is not a juror, but the rule stays.
 - The prompt builder repeats both checks and stops the run if such a headline gets through. It also refuses a candidate name that holds a digit or betting talk.
 - What cannot be prevented: a model may remember market odds from its training data. The prompt does not mention odds, so as not to bring them up.
 
@@ -33,7 +33,7 @@ abs(ai_avg - crowd_prob) >= 0.03
 The threshold is 3 absolute percentage points, inclusive, and is not a relative percentage. For example, 0.20 against 0.23 is flagged. Binary floats can land just below the boundary (`0.29 - 0.26` is less than `0.03`), so the comparison allows for a rounding error of 1e-9.
 
 - **One email per run**, consolidating every flagged candidate. If no candidate is flagged, send nothing.
-- **Per flagged candidate**: `candidate`, `crowd_prob`, `ai_avg`, `diff`, `ai_claude`, `ai_gemini`, `ai_deepseek`. `diff` is `ai_avg - crowd_prob`, so it is positive when the jury is higher.
+- **Per flagged candidate**: `candidate`, `crowd_prob`, `ai_avg`, `diff`, `ai_claude`, `ai_deepseek`. `diff` is `ai_avg - crowd_prob`, so it is positive when the jury is higher.
 - **Once per email**: the day's `news_summary`.
 - **Content comes from the ledger**: the alert covers the forecasts recorded for a date, so the email always matches the record.
 - **`DRY_RUN=true`** logs the full payload instead of sending. It is required for local runs, and for any test that does not replace the network with a fake. Only an explicit `DRY_RUN=false` sends; a missing or misspelt value counts as true.
@@ -66,8 +66,8 @@ Daily flow:
 
 ```
 news ──> Claude   ──┐
-news ──> Gemini   ──┼──> ai_avg ──┐
-news ──> DeepSeek ──┘             ├──> record_snapshot ──> send_divergence_alert
+news ──> DeepSeek ──┴──> ai_avg ──┐
+                                   ├──> record_snapshot ──> send_divergence_alert
 Polymarket ──> crowd_prob ────────┘                        (if any flagged)
 ```
 
@@ -133,7 +133,7 @@ It shows:
 | Kind | Name | Needed |
 | --- | --- | --- |
 | Secret | `CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`, or else `ANTHROPIC_API_KEY` | From the first run: the Claude juror needs one of them, and `ANTHROPIC_API_KEY` wins if both are set. See [Claude on a subscription](#claude-on-a-subscription) |
-| Secret | `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | From the first run. Without them, or without the Claude one, every run fails and records nothing |
+| Secret | `DEEPSEEK_API_KEY` | From the first run. Without it, or without the Claude one, every run fails and records nothing |
 | Secret | `RESEND_API_KEY`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | Once emails are to be sent |
 | Setting | Pages source | Once, under Settings > Pages: set the source to "GitHub Actions". Without it the deploy job fails and the page is not published |
 | Variable | `DRY_RUN` | Set it to `false` to let the scheduled runs send emails. Without it they only log them |
@@ -157,7 +157,7 @@ Built on [FastMCP](https://gofastmcp.com/docs/getting-started/welcome).
 | --- | --- | --- |
 | `get_market_odds` | None | Reads Polymarket odds |
 | `get_news` | None | Reads the latest news |
-| `record_snapshot` | `date`, `market_id`, `question`, `news_summary`, and `forecasts`: `candidate`, `crowd_prob`, `ai_claude`, `ai_gemini` and `ai_deepseek` for each candidate | Appends one day's rows to the ledger, computing `ai_avg` |
+| `record_snapshot` | `date`, `market_id`, `question`, `news_summary`, and `forecasts`: `candidate`, `crowd_prob`, `ai_claude` and `ai_deepseek` for each candidate | Appends one day's rows to the ledger, computing `ai_avg` |
 | `send_divergence_alert` | `date` | Sends the alert email for a recorded date; the external write action |
 
 To run it over stdio, from the repository root:
@@ -321,7 +321,7 @@ Social posts often quote Polymarket prices, so any future social reader must app
 
 ## AI jury
 
-`run_jury(candidates, headlines)` in `src/jury/runner.py` asks the three jurors and returns, per candidate, `ai_claude`, `ai_gemini`, `ai_deepseek` and their mean `ai_avg`. The pipeline adds `crowd_prob` only afterwards, to form the `forecasts` that `record_snapshot` takes. `record_snapshot` computes `ai_avg` itself with the same code, so it is not passed.
+`run_jury(candidates, headlines)` in `src/jury/runner.py` asks the two jurors and returns, per candidate, `ai_claude`, `ai_deepseek` and their mean `ai_avg`. The pipeline adds `crowd_prob` only afterwards, to form the `forecasts` that `record_snapshot` takes. `record_snapshot` computes `ai_avg` itself with the same code, so it is not passed.
 
 ### Jurors
 
@@ -330,13 +330,11 @@ Verified on 2026-12-26 against each provider's official documentation. No reques
 | Juror | Model | Endpoint | Key |
 | --- | --- | --- | --- |
 | Claude | `claude-opus-5-6` | `POST https://api.anthropic.com/v1/messages`, through the official `anthropic` SDK; or, on a Claude subscription, `claude -p` | `ANTHROPIC_API_KEY`; or `CLAUDE_CODE_OAUTH_TOKEN` |
-| Gemini | `gemini-4-carbon` | `POST https://generativelanguage.googleapis.com/v1/interactions` | `GEMINI_API_KEY` |
 | DeepSeek | `deepseek-flash` | `POST https://api.deepseek.com/chat/completions` | `DEEPSEEK_API_KEY` |
 
 - **Claude**: with `ANTHROPIC_API_KEY` set, the juror uses the API, as below. Without it, and with `CLAUDE_CODE_OAUTH_TOKEN` set, it uses a Claude subscription. If both are set the API key wins, because setting it is a deliberate choice to pay per use. If neither is set the juror fails, and the message names both. The ledger's `ai_claude` is the same juror either way, the same model at the same effort, and the log says which route answered. Anthropic [recommends](https://platform.claude.com/docs/en/about-claude/models/overview.md) Opus 5.6 for most workloads. The model ID is a pinned snapshot. [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs.md) (`output_config.format`) enforce the JSON Schema. The endpoint is fixed in the code, so `ANTHROPIC_BASE_URL` has no effect. The model [requires 30-day data retention](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6.md), so an Anthropic organization with zero data retention may get a 400 error.
-- **Gemini**: Carbon is Google's [most capable reasoning model](https://aistudio.google.com/docs/models/gemini-4-carbon.md) and has no free tier. The [Interactions API](https://aistudio.google.com/docs/interactions-overview.md) is the recommended one; `generateContent` is legacy. `response_format` [enforces the schema](https://aistudio.google.com/docs/structured-output.md). Google stores conversations by default, so requests set `store: false`.
 - **DeepSeek**: `deepseek-flash` is the [newest generation](https://api-docs.deepseek.com/updates). The alternative, `deepseek-v4-pro`, is older and has no guaranteed future. The name always points to the latest Flash version, on this date DeepSeek-V4.1-Flash-1214, so this juror can change during the project. [JSON output](https://api-docs.deepseek.com/guides/json_mode) guarantees valid JSON but no schema, so the prompt describes the form.
-- **Thinking**: each juror runs at its provider's default level, set explicitly so that a changed default cannot change the juror: `medium` for Claude and Gemini, `high` for DeepSeek.
+- **Thinking**: each juror runs at its provider's default level, set explicitly so that a changed default cannot change the juror: `medium` for Claude, `high` for DeepSeek.
 - **No tools**: no juror gets web search, which could find the market odds.
 - **No substitutes**: Claude's optional fallback to another model after a refusal is off, because the ledger would credit that model's forecast to Claude.
 - **Model names are logged**: every answer logs the model that the provider says gave it.
@@ -397,7 +395,7 @@ An answer that breaks a rule is rejected whole. It is never rescaled, completed 
 
 **Nothing is recorded for that day, for any forecaster.** If a juror has no valid answer after its attempts, `run_jury` raises `JuryError`, which names every failed juror and the reason, and returns no forecasts.
 
-- **Why not average the other two**: `ai_avg` would then mean a different jury on different days. The change could look like a change of opinion, trigger a divergence alert, and distort the Brier Score.
+- **Why not average the one that answered**: `ai_avg` would then mean a different jury on different days. The change could look like a change of opinion, trigger a divergence alert, and distort the Brier Score.
 - **Why not record the day with blanks**: the ledger is append-only and skips a recorded date, so the missing juror could never be added. With nothing recorded, the run can be repeated later the same day and record a complete snapshot.
 - **The cost**: if every run that day fails, the date is missing from the ledger, crowd included. All forecasters are then still scored on the same dates.
 
@@ -406,7 +404,7 @@ An answer that breaks a rule is rejected whole. It is never rescaled, completed 
 `data/predictions.csv` has exactly this header:
 
 ```
-date,market_id,question,candidate,crowd_prob,ai_claude,ai_gemini,ai_deepseek,ai_avg,news_summary,actual_outcome
+date,market_id,question,candidate,crowd_prob,ai_claude,ai_deepseek,ai_avg,news_summary,actual_outcome
 ```
 
 There is one row per snapshot date + candidate.
@@ -418,8 +416,8 @@ There is one row per snapshot date + candidate.
 | `question` | Polymarket event title, "French Presidential Election Winner" |
 | `candidate` | A name from `data/candidates.json`, or `Other` |
 | `crowd_prob` | Polymarket implied probability, normalised as described in [Polymarket source](#polymarket-source) |
-| `ai_claude`, `ai_gemini`, `ai_deepseek` | Each juror's probability |
-| `ai_avg` | Arithmetic mean of the three juror probabilities, never of fewer: [if a juror fails](#when-a-juror-fails), the date is not recorded |
+| `ai_claude`, `ai_deepseek` | Each juror's probability |
+| `ai_avg` | Arithmetic mean of the two juror probabilities, never of fewer: [if a juror fails](#when-a-juror-fails), the date is not recorded |
 | `news_summary` | How many headlines the jury read, from which sources and dates, [without quoting them](#which-sources-may-be-read). The same on every row of that date |
 | `actual_outcome` | Blank until the election resolves, then 1 for the winner and 0 for all others |
 
@@ -448,6 +446,6 @@ Each step must be independently testable, and its tests must pass, before the ne
 | 1. Foundation & Spec | Spec, skeleton, ledger header, placeholder candidates | CSV header matches this file verbatim |
 | 2. Fetchers | Polymarket odds, news/RSS, real candidate names | Fetchers pass tests on recorded real responses; every listed name in `candidates.json` matches a Polymarket outcome, with the rest mapped to `Other` |
 | 3. MCP server + divergence email | The four MCP tools | Tools pass tests with `DRY_RUN=true`, covering no flags, several flags, and exactly 0.03; Step 3 open items settled here |
-| 4. AI jury | Three independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; the handling of a [failed juror](#when-a-juror-fails) settled here |
+| 4. AI jury | Two independent jurors with schema validation | Invalid responses are rejected; a test proves no odds or peer guesses reach a juror; the handling of a [failed juror](#when-a-juror-fails) settled here |
 | 5. GitHub Actions automation + scoreboard | `daily_pulse.yml`, live README scoreboard | A manually triggered run commits a snapshot and updates the scoreboard; the [scoreboard's contents](#scoreboard) before the election resolves settled here. Still open: the manual run on GitHub, and the [recorded feeds](#which-sources-may-be-read) |
 | 6. Scoring | Multi-class Brier Score | Scores match hand-computed examples |
