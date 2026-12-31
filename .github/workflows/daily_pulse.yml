@@ -73,7 +73,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m scoreboard
 
-      # Built from the ledger alone, like the scoreboard. It is deployed, not committed.
+      # Built from the ledger and the jury notes. It is deployed, not committed.
       - name: Build the dashboard
         id: dashboard
         if: ${{ !cancelled() }}
@@ -82,7 +82,7 @@ jobs:
       - name: Commit what changed
         if: ${{ !cancelled() }}
         run: |
-          git add data/predictions.csv README.md
+          git add data/predictions.csv data/jury_notes.csv README.md
           if git diff --cached --quiet; then
             echo "Nothing changed, so there is nothing to commit."
             exit 0

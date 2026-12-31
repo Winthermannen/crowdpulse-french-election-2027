@@ -20,6 +20,7 @@ Prediction markets aggregate many people's beliefs into one price. Frontier AI m
 - The jury interface accepts no odds, so a leak requires changing its signature. The jury's code does not import the Polymarket fetcher or the ledger.
 - News can itself quote betting odds or prediction markets. `fetch_headlines` drops every such item whole (see [News source](#news-source)), so jurors must get news only through it. It also drops items that name an AI model (DeepSeek, Gemini, Anthropic, or Claude beside a mention of AI), because "Gemini predicts…" is another AI's guess, which is no news. Gemini is not a juror, but the rule stays.
 - The prompt builder repeats both checks and stops the run if such a headline gets through. It also refuses a candidate name that holds a digit or betting talk.
+- The [reasons](#jury-notes) come in the same answer as the odds, and the jurors are never told whose reasons will be kept. That choice depends on the jury's average and on the day before, so telling them would show them another juror's guess and past forecasts.
 - What cannot be prevented: a model may remember market odds from its training data. The prompt does not mention odds, so as not to bring them up.
 
 ## Divergence alert
@@ -52,15 +53,16 @@ The email goes through Resend rather than SMTP: it needs one API key and no mail
 | Path | Responsibility |
 | --- | --- |
 | `data/predictions.csv` | Append-only ledger of daily snapshots |
+| `data/jury_notes.csv` | Append-only [reasons](#jury-notes) that the jurors gave for their odds |
 | `data/candidates.json` | Tracked candidates plus `Other` |
 | `src/fetchers/` | Polymarket odds; news via RSS and Atom |
-| `src/mcp_server/` | FastMCP server exposing the tools below |
+| `src/mcp_server/` | FastMCP server exposing the tools below, and the two recorded files: `ledger.py` and `jury_notes.py` |
 | `src/jury/` | Queries each juror independently; validates responses against a strict Pydantic/JSON schema. `claude_code.py` runs the Claude juror on a subscription; `errors.py` holds the error every juror raises |
 | `src/scoring/` | Multi-class Brier Score |
 | `src/pipeline.py` | One day's run, from odds and news to the alert: [Daily run](#daily-run) |
 | `src/scoreboard.py` | Rewrites the README's [scoreboard](#scoreboard) from the ledger |
-| `src/dashboard.py` | Builds the static [dashboard](#dashboard) page from the ledger |
-| `.github/workflows/daily_pulse.yml` | Daily cron: runs the pipeline, scoreboard and dashboard, commits the ledger and README, and publishes the page: [Automation](#automation) |
+| `src/dashboard/` | Builds the static [dashboard](#dashboard) page from the ledger and the jury notes. `charts.py` draws, `sources.py` reads the source list, `page.py` and `style.css` lay out the page, and `fonts/` holds its two typefaces with their licences |
+| `.github/workflows/daily_pulse.yml` | Daily cron: runs the pipeline, scoreboard and dashboard, commits the ledger, jury notes and README, and publishes the page: [Automation](#automation) |
 
 Daily flow:
 
@@ -80,15 +82,16 @@ External API endpoints and response fields must be verified against live documen
 1. If today's date (UTC) is already in the ledger, go to step 5. Nobody is asked again.
 2. Fetch the odds, then the news. The jury costs money, so it comes after the requests that can fail for free.
 3. Ask the jury, giving it only the candidates and the headlines.
-4. Add the odds to the jury's forecasts and record the snapshot.
+4. Add the odds to the jury's forecasts and record the snapshot, then the jurors' [reasons](#jury-notes) for the candidates that need one.
 5. Send the [divergence alert](#divergence-alert) for what the ledger holds for today.
 
 A failure ends the run with exit code 1 and a message that says whether the day is recorded:
 
-- **Up to step 4**, a failed juror included: nothing is recorded or sent. A later run that day starts afresh.
+- **Up to the snapshot in step 4**, a failed juror included: nothing is recorded or sent. A later run that day starts afresh. The notes file is read before the odds are fetched, so a damaged one stops the run here, before the jury costs money.
+- **While recording the reasons**: the snapshot is recorded and the alert is still sent, but that day keeps no reasons, because nobody is asked twice about one day.
 - **In step 5**: the snapshot is recorded. A later run that day only sends the alert.
 
-To run it locally, set the keys from `.env.example` in the environment, because `.env` is not loaded. It asks the real jurors, which costs money, and writes to `data/predictions.csv`, whatever `DRY_RUN` says: that setting only holds back the email.
+To run it locally, set the keys from `.env.example` in the environment, because `.env` is not loaded. It asks the real jurors, which costs money, and writes to `data/predictions.csv` and `data/jury_notes.csv`, whatever `DRY_RUN` says: that setting only holds back the email.
 
 ```
 pip install -e .
@@ -112,21 +115,26 @@ A gap measures disagreement, not who is right, so the scoreboard names no leader
 
 ## Dashboard
 
-`python -m dashboard` writes `site/index.html`, one static page with inline SVG charts, no script and no network request. It reads only the ledger, SPEC.md and the fetcher's feed list, and writes nothing else, so running it again changes nothing. `site/` is not committed: the workflow builds it and publishes it with GitHub Pages, at `https://winthermannen.github.io/crowdpulse-french-election-2027/`. It is laid out for a desktop screen. With no recorded day it says so and draws no chart; with one day it draws points without lines.
+`python -m dashboard` writes `site/index.html`, one static page with inline SVG charts, no script and no network request. It reads only the ledger, the [jury notes](#jury-notes), SPEC.md and the fetcher's feed list, and writes nothing else, so running it again changes nothing. `site/` is not committed: the workflow builds it and publishes it with GitHub Pages, at `https://winthermannen.github.io/crowdpulse-french-election-2027/`. It is laid out for a desktop screen, 1160 pixels wide; a narrower one gets fewer columns. With no recorded day it says so and shows only the sources; with one day it draws points without lines. Its two typefaces, Libre Franklin and Source Serif 4, are inside the page; both are under the SIL Open Font License, whose text is beside them.
 
 It shows:
 
-- **Per candidate**, `Other` included, the crowd's probability over time next to the jury's average, on a date scale;
-- **The gap** (`ai_avg - crowd_prob`, in percentage points) over time for every candidate, with the [alert line](#divergence-alert) marked at +3 and -3 points, and the mean absolute gap over all recorded days;
-- **Every recorded day**, latest first, in a table with the crowd, each juror's own answer, the jury's average and the gap, the crowd's favourite first;
+- **An opening sentence**, under the date of the latest recorded day, with what each forecaster gives the crowd's favourite, and the named candidate on whom jury and crowd differ most;
+- **The latest day**: every candidate, `Other` included, with the crowd, Claude and DeepSeek on one horizontal scale, and their numbers;
+- **Why**: the jurors' [reasons](#jury-notes) recorded for the latest day, each beside that juror's odds, with how far the jury's average moved since the previous recorded day. An empty one shows as "No usable reason given". A line says that the AI models wrote them and that nobody checked the facts; it also stands with the reasons of earlier days. If the day has none, the page says so;
+- **Over time**: one chart per candidate, `Other` included, with the crowd, Claude and DeepSeek on the same axes and a date scale. The candidates to whom any forecaster has ever given 10% share one scale, and the others share a smaller one. Hovering over a day shows its numbers, a pale line bridges days without a record, and a candidate who is no longer recorded has the last date beside the name. The date axis covers at least 21 days, so a young chart leaves room for the days to come;
+- **The gap** (`ai_avg - crowd_prob`, in percentage points) for every candidate of the latest day, on that day and over time, with the [alert line](#divergence-alert) marked at +3 and -3 points, and the mean absolute gap over all recorded days;
+- **Every recorded day**, latest first, in a table with the crowd, each juror's own answer, the jury's average and the gap, the crowd's favourite first, and the reasons recorded for earlier days. Only the latest day is open, and days before the latest 14 are folded together;
 - **A note** that there is no winner and no Brier Score before the election, and that the page names no leader between crowd and jury, as the [scoreboard](#scoreboard) does;
 - **The news sources**, each with its name, a link to its site and to its feed, what it covers, language and lean, and under each recorded day the sources that fed it, read from that day's `news_summary`. A `news_summary` the page cannot read is shown as recorded.
+
+The crowd, Claude and DeepSeek have one colour and one shape each on the whole page (a dark bar, an orange circle, a blue diamond). In the charts over time the shape and the name stand at the last day, and hovering names each value on the others.
 
 **One list of sources.** The feed list in `src/fetchers/news.py` decides which sources exist. The names, topics, languages and leans are read from the [Sources](#sources) table in this file, never copied into the code, and a test fails if the two disagree. So the page lists the sources configured now. The ledger holds only source ids, so a source used on an earlier day and since removed (franceinfo, France 24 and RFI) shows there as "no longer configured", without a name or link, and the page says so.
 
 ## Automation
 
-`.github/workflows/daily_pulse.yml` does the daily run at 06:17 UTC, updates the scoreboard, builds the [dashboard](#dashboard), and commits `data/predictions.csv` and `README.md` to the branch it ran on, unless nothing changed. A second job then publishes the dashboard with GitHub Pages. It can also be started by hand from the Actions tab. Its syntax and action versions were verified on 2026-12-26 against GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), the [checkout](https://github.com/actions/checkout), [setup-python](https://github.com/actions/setup-python), [upload-pages-artifact](https://github.com/actions/upload-pages-artifact) (v5.0.1) and [deploy-pages](https://github.com/actions/deploy-pages) (v5.0.1) releases and READMEs, and the file passes [actionlint](https://github.com/rhysd/actionlint) 1.7.12, also with the Claude Code step. It has not run on GitHub yet.
+`.github/workflows/daily_pulse.yml` does the daily run at 06:17 UTC, updates the scoreboard, builds the [dashboard](#dashboard), and commits `data/predictions.csv`, `data/jury_notes.csv` and `README.md` to the branch it ran on, unless nothing changed. A second job then publishes the dashboard with GitHub Pages. It can also be started by hand from the Actions tab. Its syntax and action versions were verified on 2026-12-26 against GitHub's [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), the [checkout](https://github.com/actions/checkout), [setup-python](https://github.com/actions/setup-python), [upload-pages-artifact](https://github.com/actions/upload-pages-artifact) (v5.0.1) and [deploy-pages](https://github.com/actions/deploy-pages) (v5.0.1) releases and READMEs, and the file passes [actionlint](https://github.com/rhysd/actionlint) 1.7.12, also with the Claude Code step. It has not run on GitHub yet.
 
 **To set in the repository**, under Settings > Secrets and variables > Actions:
 
@@ -160,6 +168,8 @@ Built on [FastMCP](https://gofastmcp.com/docs/getting-started/welcome).
 | `get_news` | None | Reads the latest news |
 | `record_snapshot` | `date`, `market_id`, `question`, `news_summary`, and `forecasts`: `candidate`, `crowd_prob`, `ai_claude` and `ai_deepseek` for each candidate | Appends one day's rows to the ledger, computing `ai_avg` |
 | `send_divergence_alert` | `date` | Sends the alert email for a recorded date; the external write action |
+
+The tools do not record the jurors' [reasons](#jury-notes): only the daily run asks the jury, so only it has them.
 
 To run it over stdio, from the repository root:
 
@@ -295,6 +305,7 @@ The live tests repeat the first check, and the `tdmrep.json` part of the second.
 **Publishing.** Almost every remaining site reserves its copyright, and many allow only personal, non-commercial use. CrowdPulse must therefore stay non-commercial and must not republish their texts.
 
 - **Ledger, settled in Step 5**: the daily run writes a `news_summary` that says how many headlines the jury read, from which sources and dates. It holds no title, summary or link. The cost is that the ledger does not show which headlines the jury read.
+- **Reasons**: the prompt tells the jurors to use their own words and never to quote a headline. Nothing checks that they obey.
 - **Open, before the repository is made public**: the recorded feeds in `tests/fixtures/news` hold short excerpts of the outlets' texts, in the Git history too.
 
 **Sources left out**, checked on 2026-12-26:
@@ -322,7 +333,7 @@ Social posts often quote Polymarket prices, so any future social reader must app
 
 ## AI jury
 
-`run_jury(candidates, headlines)` in `src/jury/runner.py` asks the two jurors and returns, per candidate, `ai_claude`, `ai_deepseek` and their mean `ai_avg`. The pipeline adds `crowd_prob` only afterwards, to form the `forecasts` that `record_snapshot` takes. `record_snapshot` computes `ai_avg` itself with the same code, so it is not passed.
+`run_jury(candidates, headlines)` in `src/jury/runner.py` asks the two jurors and returns, per candidate, `ai_claude`, `ai_deepseek` and their mean `ai_avg`, and each juror's reason. The pipeline adds `crowd_prob` only afterwards, to form the `forecasts` that `record_snapshot` takes. `record_snapshot` computes `ai_avg` itself with the same code, so it is not passed.
 
 ### Jurors
 
@@ -377,7 +388,7 @@ The project owner has a Claude Pro subscription and no Anthropic API key, and wa
 
 ### Answer
 
-A juror answers with JSON: `{"forecasts": [{"candidate": "Marine Le Pen", "probability": 0.31}, ...]}`. The strict Pydantic schema in `src/jury/answer.py` accepts it only if:
+A juror answers with JSON: `{"forecasts": [{"candidate": "Marine Le Pen", "probability": 0.31, "reason": "She leads the first round."}, ...]}`. The strict Pydantic schema in `src/jury/answer.py` accepts it only if:
 
 - it names every entry of `data/candidates.json`, `Other` included, exactly once and spelled the same, and nobody else;
 - each probability is a number from 0 to 1;
@@ -385,6 +396,8 @@ A juror answers with JSON: `{"forecasts": [{"candidate": "Marine Le Pen", "proba
 - it has no other or repeated fields and no text around the JSON.
 
 An answer that breaks a rule is rejected whole. It is never rescaled, completed or trimmed, because the result would be a forecast that the juror did not make. A list is used rather than one JSON field per name, because a repeated name would silently overwrite the first one.
+
+**Reasons are the exception.** The prompt asks for one or two sentences and at most 40 words. A reason that is missing, not text, blank or longer than 600 characters becomes an empty reason, and the rest of the answer counts as usual: a missing explanation must not cost the day's forecast. It is not cut to size, because half a reason could say something else. The juror is not asked again for it.
 
 ### Retries
 
@@ -427,6 +440,32 @@ There is one row per snapshot date + candidate.
 - Existing rows are never edited, with one exception: filling `actual_outcome` after the election resolves. If an unlisted candidate wins, `Other` gets the 1.
 - `record_snapshot` rejects a snapshot, and writes nothing, unless `market_id` is `79987`, it holds every name in `data/candidates.json` exactly once, and each probability column sums to 1 within 0.001, which leaves room for rounding to four decimals. `question` and `news_summary` must hold 1 to 10,000 characters.
 - A second run on an already recorded date is **skipped**: the first forecasts stay, and `record_snapshot` returns `already_recorded`. Skipping rather than failing lets a run that recorded its snapshot but failed to send the alert be repeated safely.
+
+### Jury notes
+
+`data/jury_notes.csv` holds why the jurors gave the odds they did. It has exactly this header, and one row per snapshot date + explained candidate:
+
+```
+date,candidate,claude,deepseek
+```
+
+| Column | Meaning |
+| --- | --- |
+| `date`, `candidate` | As in the ledger, which holds the odds that the row explains |
+| `claude`, `deepseek` | Each juror's own reason for its own probability, one or two sentences, as the juror wrote it. Empty if the juror gave no [usable reason](#answer) |
+
+**Whose odds are explained**, by the jury's average (`ai_avg`):
+
+- the three highest candidates. `Other` is not one of them, because it is nobody in particular. In a tie, the one that `data/candidates.json` lists first comes first;
+- everyone, `Other` included, whose average moved by **more than** 6 percentage points, up or down, since the previous recorded day. Exactly 6 is not enough, and a rounding error of 1e-9 is allowed for. On the first recorded day, and for a candidate that the previous day did not hold, there is no move.
+
+**Why every juror gives every reason.** Who needs a reason is known only once both jurors have answered. Asking again would tell a juror something about the other's answer and about earlier days, against the [anti-anchoring rule](#anti-anchoring-rule), and would get an explanation made up afterwards. So each juror gives a short reason for every candidate in its one answer, and the daily run records those that are needed and drops the rest.
+
+**Why not in the ledger.** Its header is a fixed contract that the scoreboard, the alert and the scoring read, and recorded rows are never edited. Most rows would have no reason, and the days recorded before the reasons existed could never get one. A file of its own keeps all of that unchanged.
+
+- The file is append-only, and a date is written at most once. The daily run writes it after the ledger, so it never explains a day that is not recorded.
+- 2026-12-31, the first recorded day, has no reasons: the jurors were not asked for any yet. From the next recorded day on, the prompt also asks for them, which is a change to what the jurors are asked.
+- Jurors never see this file.
 
 ## Scoring
 

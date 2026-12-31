@@ -6,9 +6,9 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 
 from fetchers.news import Headline
-from jury.answer import InvalidAnswer, answer_schema, parse_answer
+from jury.answer import CandidateForecast, InvalidAnswer, answer_schema, parse_answer
 from jury.errors import JurorError
-from jury.forecast import JuryForecast
+from jury.forecast import JuryForecast, JuryReasons, Verdict
 from jury.jurors import JURORS, Juror
 from jury.prompt import build_prompt
 
@@ -25,8 +25,8 @@ def run_jury(
     candidates: Sequence[str],
     headlines: Sequence[Headline],
     sleep: Callable[[float], None] = time.sleep,
-) -> list[JuryForecast]:
-    """Ask every juror separately and return one forecast per candidate, in the given order.
+) -> Verdict:
+    """Ask every juror separately and return their forecasts and reasons, in the given order.
 
     Each forecast needs only `crowd_prob` added to be ready for `record_snapshot`. If any juror
     fails, this raises `JuryError`: an average of the others would look like the jury's but
@@ -40,23 +40,31 @@ def run_jury(
     answers, failures = {}, []
     for name, future in asked.items():
         try:
-            answers[f"ai_{name}"] = future.result()
+            answers[name] = future.result()
         except (JurorError, InvalidAnswer) as error:
             failures.append(f"{name}: {error}")
     if failures:
         raise JuryError(f"no jury forecast, because of {'; '.join(failures)}")
-    return [
-        JuryForecast(
-            candidate=candidate,
-            **{column: answer[candidate] for column, answer in answers.items()},
-        )
-        for candidate in candidates
-    ]
+    return Verdict(
+        forecasts=[
+            JuryForecast(
+                candidate=candidate,
+                **{f"ai_{name}": given[candidate].probability for name, given in answers.items()},
+            )
+            for candidate in candidates
+        ],
+        reasons=[
+            JuryReasons(
+                candidate, **{name: given[candidate].reason for name, given in answers.items()}
+            )
+            for candidate in candidates
+        ],
+    )
 
 
 def _ask(
     juror: Juror, prompt: str, candidates: Sequence[str], sleep: Callable[[float], None]
-) -> dict[str, float]:
+) -> dict[str, CandidateForecast]:
     """Return the juror's first valid answer.
 
     Every attempt sends the same prompt in a new conversation. The juror is never told what was

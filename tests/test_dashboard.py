@@ -2,15 +2,21 @@
 
 import datetime
 import re
+from html import unescape
 
 import pytest
 from fake_providers import ROOT
 
-from dashboard import SPEC, main, spec_sources
+from dashboard.charts import scale_for
+from dashboard.page import SPEC, main
+from dashboard.sources import spec_sources
 from fetchers.news import FEEDS
+from jury.forecast import JuryReasons
+from mcp_server.jury_notes import append_notes, notes_beside
 from mcp_server.ledger import COLUMNS, Snapshot, append_snapshot
 
 CANDIDATES = ("Marine Le Pen", "Édouard Philippe", "Other")
+UNCHECKED = "Written by the AI models and not fact-checked."
 SAME = dict.fromkeys(("crowd_prob", "ai_claude", "ai_deepseek"), (0.5, 0.3, 0.2))
 
 
@@ -32,7 +38,9 @@ def page(tmp_path, ledger):
     return build
 
 
-def record(ledger, date, news="3 election headlines from 2 sources: lacroix 2, mediapart 1", **columns):
+def record(
+    ledger, date, news="3 election headlines from 2 sources: lacroix 2, mediapart 1", **columns
+):
     """Record a day. Each column holds the probabilities of the three CANDIDATES."""
     forecasts = [
         {"candidate": name} | {column: values[i] for column, values in columns.items()}
@@ -69,36 +77,279 @@ def record_two_days(ledger):
     )
 
 
+def section(page, name):
+    """The part of the page under one heading, as HTML."""
+    return page.split(f'<section id="{name}"')[1].split("</section>")[0]
+
+
+def words(html):
+    """What a reader sees of it: the text, without tags and with single spaces."""
+    html = re.sub(r"<(style|title).*?</\1>", " ", html, flags=re.DOTALL)
+    html = re.sub(r"</?(strong|b|a)\b[^>]*>", "", html)  # these do not separate words
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def body_rows(html):
+    """The rows of the first table in it, without the header."""
+    return [row.split("</tr>")[0].partition(">")[2] for row in html.split("<tr")[2:]]
+
+
+def panel(page, name):
+    """One candidate's chart over time."""
+    [found] = [
+        part.split("</figure>")[0]
+        for part in section(page, "trend").split("<figure")[1:]
+        if name in words(part.split("</figcaption>")[0].partition(">")[2])
+    ]
+    return found
+
+
 def test_before_the_first_run_it_says_that_nothing_is_recorded(page):
     text = page()
 
-    assert "No day is recorded yet." in text
-    assert "<svg" not in text.split("<h2>News sources</h2>")[0]  # nothing to draw
+    assert "No day is recorded yet." in words(text)
+    assert "<table" not in text.split('<section id="sources"')[0]
+    assert 'class="trend"' not in text  # nothing to draw
     assert "no winner" in text and "no Brier Score" in text
-    assert "<table" in text  # the sources are still shown
+    assert 'id="source-lacroix"' in text  # the sources are still shown
 
 
-def test_one_day_is_drawn_as_points_and_listed(ledger, page):
-    record(ledger, "2026-12-27", **SAME)
-
-    text = page()
-
-    assert "1 day recorded, on 2026-12-27." in text
-    assert text.count("<circle") >= 2 * len(CANDIDATES)  # crowd and jury, per candidate
-    assert "<polyline" not in text  # one point has no line
-
-
-def test_it_shows_each_candidate_with_the_crowd_and_the_jury_side_by_side(ledger, page):
+def test_the_page_opens_with_what_each_forecaster_says_about_the_crowds_favourite(ledger, page):
     record_two_days(ledger)
 
     text = page()
 
-    assert "2 days recorded, from 2026-12-27 to 2026-12-29." in text
+    assert "CrowdPulse Latest" in words(text)  # the day may be over by the time it is read
+    lede = words(section(text, "top"))
+    assert "Who will win the French presidency in 2027?" in lede
+    assert (
+        "As of 29 December 2026 The crowd gives Édouard Philippe a 50% chance. "
+        "Claude says 49%, DeepSeek 49%."
+    ) in lede
+
+
+def test_the_largest_split_is_named_without_saying_who_is_right(ledger, page):
+    record(
+        ledger,
+        "2026-12-27",
+        crowd_prob=(0.50, 0.30, 0.20),
+        ai_claude=(0.50, 0.09, 0.41),
+        ai_deepseek=(0.50, 0.11, 0.39),
+    )
+
+    lede = words(section(page(), "top"))
+
+    # `Other` differs as much, but it is nobody in particular.
+    assert (
+        "Crowd and jury are furthest apart on Édouard Philippe: 30% from the crowd, 10% from the jury."
+        in lede
+    )
+
+
+def test_every_candidate_is_placed_by_the_crowd_and_both_jurors_on_one_scale(ledger, page):
+    record_two_days(ledger)
+
+    today = section(page(), "today")
+
+    assert "29 December 2026" in words(today)
+    rows = body_rows(today)
+    assert [words(row) for row in rows] == [
+        "Édouard Philippe 50.0% 49.0% 49.0% 49.0%",
+        "Marine Le Pen 30.0% 30.0% 30.0% 30.0%",
+        "Other 20.0% 21.0% 21.0% 21.0%",
+    ]
+    # The axis ends at 50%, so 30% sits at 60% of its width.
+    for forecaster in ("crowd", "claude", "deepseek"):
+        assert re.search(rf'class="spot {forecaster}" style="left:60.00%"', rows[1])
+
+
+def test_one_day_is_drawn_as_labelled_points_without_lines(ledger, page):
+    record(ledger, "2026-12-27", **SAME)
+
+    text = page()
+
+    assert "1 day recorded" in words(text)
+    assert "<polyline" not in text  # one point has no line
+    assert "lines start with the second recorded day" in words(section(text, "trend"))
     for name in CANDIDATES:
-        assert f"<h3>{name}</h3>" in text
-    # One line for the crowd and one for the jury, per candidate.
-    assert text.count('<polyline class="crowd"') == len(CANDIDATES)
-    assert text.count('<polyline class="jury"') == len(CANDIDATES)
+        chart = panel(text, name)
+        assert words(chart).count("Crowd") == 1
+        for forecaster in ("crowd", "claude", "deepseek"):
+            assert chart.count(f'href="#mark-{forecaster}"') == 1
+
+
+def test_each_candidate_has_the_crowd_and_both_jurors_on_the_same_axes(ledger, page):
+    record_two_days(ledger)
+    record(
+        ledger,
+        "2026-12-30",
+        crowd_prob=(0.30, 0.50, 0.20),
+        ai_claude=(0.30, 0.49, 0.21),
+        ai_deepseek=(0.30, 0.49, 0.21),
+    )
+
+    text = page()
+
+    assert "3 days recorded" in words(text)
+    for name in CANDIDATES:
+        chart = panel(text, name)
+        assert chart.count("<svg") == 1
+        for forecaster in ("crowd", "claude", "deepseek"):
+            # The 29th and 30th are joined. Nothing is recorded for the 28th, and it shows.
+            assert chart.count(f'<polyline class="line {forecaster}"') == 1
+            assert chart.count(f'<line class="bridge {forecaster}"') == 1
+            assert chart.count(f'<circle class="{forecaster}"') == 1  # the 27th stands alone
+    chart = words(panel(text, "Marine Le Pen"))
+    assert "Crowd 30%" in chart and "Claude 30%" in chart and "DeepSeek 30%" in chart
+    assert "27 Dec · Crowd 50% · Claude 44% · DeepSeek 50%" in chart  # the readout on hover
+
+
+@pytest.mark.parametrize("highest", [0.015, 0.04, 0.2, 0.47, 0.6, 0.65, 0.85, 0.95, 1.0])
+def test_an_axis_ends_on_one_of_its_evenly_spaced_lines(highest):
+    ticks = scale_for(highest).ticks
+
+    assert ticks[0] == 0 and ticks[-1] == pytest.approx(scale_for(highest).top)
+    assert ticks[-1] >= highest
+
+
+def test_a_candidate_who_is_no_longer_recorded_says_until_when(ledger, page):
+    record(ledger, "2026-12-27", **SAME)
+    snapshot = Snapshot(
+        date="2026-12-28",
+        market_id="79987",
+        question="French Presidential Election Winner",
+        news_summary="news",
+        forecasts=[
+            {"candidate": name, "crowd_prob": 0.5, "ai_claude": 0.5, "ai_deepseek": 0.5}
+            for name in ("Marine Le Pen", "Other")
+        ],
+    )
+    append_snapshot(ledger, snapshot, ("Marine Le Pen", "Other"))
+
+    text = page()
+
+    assert "last recorded on 27 December 2026" in words(panel(text, "Édouard Philippe"))
+    assert "last recorded" not in words(panel(text, "Marine Le Pen"))
+
+
+def test_a_candidate_with_small_chances_is_drawn_on_a_smaller_scale(ledger, page):
+    record(
+        ledger,
+        "2026-12-27",
+        crowd_prob=(0.56, 0.40, 0.04),
+        ai_claude=(0.56, 0.40, 0.04),
+        ai_deepseek=(0.57, 0.39, 0.04),
+    )
+
+    text = page()
+
+    assert "60%" in words(panel(text, "Marine Le Pen"))  # the shared axis of the leading ones
+    assert "60%" in words(panel(text, "Édouard Philippe"))
+    assert "60%" not in words(panel(text, "Other"))
+    assert "smaller scale" in words(section(text, "trend"))
+
+
+# --- The jury's reasons ---
+
+
+def explain(ledger, date, *names):
+    append_notes(
+        notes_beside(ledger),
+        datetime.date.fromisoformat(date),
+        [JuryReasons(name, f"Claude on {name}.", f"DeepSeek on {name}.") for name in names],
+    )
+
+
+def test_the_latest_days_reasons_stand_beside_each_jurors_odds(ledger, page):
+    record(ledger, "2026-12-26", **SAME)
+    record_two_days(ledger)
+    explain(ledger, "2026-12-27", "Other")
+    explain(ledger, "2026-12-29", "Édouard Philippe", "Marine Le Pen")
+
+    why = words(section(page(), "why"))
+
+    assert (
+        "Claude 49% Claude on Édouard Philippe. DeepSeek 49% DeepSeek on Édouard Philippe." in why
+    )
+    assert why.index("on Édouard Philippe") < why.index("on Marine Le Pen")
+    assert "on Other" not in why
+    # The jury's average: Philippe 33% to 49%, Le Pen 47% to 30%.
+    assert "Up 16.0 points since 27 Dec" in why
+    assert "Down 17.0 points since 27 Dec" in why
+
+
+def test_an_earlier_days_reasons_stay_with_that_day(ledger, page):
+    record_two_days(ledger)
+    explain(ledger, "2026-12-27", "Marine Le Pen")
+    explain(ledger, "2026-12-29", "Édouard Philippe")
+
+    text = page()
+
+    assert "Claude on Marine Le Pen." in words(day_of(text, "2026-12-27"))
+    assert "Claude on Édouard Philippe." not in words(day_of(text, "2026-12-27"))
+
+
+def test_a_day_without_reasons_says_so(ledger, page):
+    record(ledger, "2026-12-27", **SAME)
+
+    text = page()
+
+    assert "No reasons are recorded for 27 December 2026" in words(section(text, "why"))
+    assert UNCHECKED not in words(text)  # there is nothing to warn about
+
+
+def test_reasons_are_labelled_as_unchecked_ai_text_wherever_they_stand(ledger, page):
+    record_two_days(ledger)
+    explain(ledger, "2026-12-27", "Marine Le Pen")
+    explain(ledger, "2026-12-29", "Édouard Philippe")
+
+    text = page()
+
+    assert UNCHECKED in words(section(text, "why"))
+    assert UNCHECKED in words(day_of(text, "2026-12-27"))
+
+
+def test_an_unusable_reason_is_named_as_such_beside_the_odds(ledger, page):
+    record(ledger, "2026-12-27", **SAME)
+    append_notes(
+        notes_beside(ledger),
+        datetime.date(2026, 12, 27),
+        [JuryReasons("Marine Le Pen", "", "She leads.")],
+    )
+
+    why = words(section(page(), "why"))
+
+    assert "Claude 50% No usable reason given. DeepSeek 50% She leads." in why
+
+
+def test_a_reason_cannot_add_markup(ledger, page):
+    record(ledger, "2026-12-27", **SAME)
+    append_notes(
+        notes_beside(ledger),
+        datetime.date(2026, 12, 27),
+        [JuryReasons("Marine Le Pen", "<script>alert(1)</script>", "<b>bold</b>")],
+    )
+
+    text = page()
+
+    assert "<script" not in text and "<b>bold" not in text
+    assert "&lt;script&gt;" in text
+
+
+def test_damaged_notes_build_no_page(tmp_path, ledger):
+    notes_beside(ledger).write_text("not,the,header\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="not built.*jury_notes.csv"):
+        main(tmp_path / "site", ledger)
+
+    assert not (tmp_path / "site").exists()
+
+
+# --- Every day, and the gap ---
+
+
+def day_of(page, date):
+    return page.split(f'<details id="day-{date}"')[1].split("</details>")[0]
 
 
 def test_the_table_holds_every_day_with_each_jurors_own_answer(ledger, page):
@@ -106,22 +357,35 @@ def test_the_table_holds_every_day_with_each_jurors_own_answer(ledger, page):
 
     text = page()
 
-    # Columns: crowd, Claude, DeepSeek, jury average, gap in points.
-    assert (
-        "<tr><td>Marine Le Pen</td><td>50.00%</td><td>44.00%</td><td>50.00%</td>"
-        "<td>47.00%</td><td>-3.00</td></tr>"
-    ) in text
-    assert "<th>Claude</th>" in text and "<th>DeepSeek</th>" in text
+    day = day_of(text, "2026-12-27")
+    assert "Candidate Crowd Claude DeepSeek AI jury Gap" in words(day)
+    assert "Marine Le Pen 50.00% 44.00% 50.00% 47.00% −3.00" in words(day)
     assert text.index('id="day-2026-12-29"') < text.index('id="day-2026-12-27"')  # latest first
 
 
-def test_the_gap_chart_marks_the_alert_line(ledger, page):
-    record_two_days(ledger)
+def test_the_gap_is_shown_for_everyone_with_the_alert_line(ledger, page):
+    record(
+        ledger,
+        "2026-12-27",
+        crowd_prob=(0.50, 0.30, 0.20),
+        ai_claude=(0.44, 0.35, 0.21),
+        ai_deepseek=(0.44, 0.34, 0.22),
+    )
 
-    text = page()
+    gap = section(page(), "gap")
 
-    assert text.count('class="alert-line"') == 2  # +3 and -3 points
-    assert "3 percentage points" in text
+    assert "2 of 3 candidates are at or past the alert line of 3 percentage points" in words(gap)
+    # The mean of 6, 4.5 and 1.5 points.
+    assert "4.00 points" in words(gap)
+    rows = body_rows(gap)
+    assert [words(row) for row in rows] == [
+        "Marine Le Pen −6.0",
+        "Édouard Philippe +4.5",
+        "Other +1.5",
+    ]
+    for row in rows:
+        assert row.count('class="alert-line"') == 2  # +3 and -3
+        assert row.count('class="alert-band"') == 1  # between them, over time
 
 
 def test_it_names_no_winner_and_no_leader(ledger, page):
@@ -158,7 +422,7 @@ def test_a_day_shows_which_sources_fed_it(ledger, page):
 
     text = page()
 
-    day = text.split('id="day-2026-12-27"')[1].split("</section>")[0]
+    day = day_of(text, "2026-12-27")
     assert "4 election headlines from 3 sources" in day
     assert '<a href="#source-lacroix">La Croix</a> 2' in day
     assert '<a href="#source-mediapart">Mediapart</a> 1' in day
@@ -189,8 +453,11 @@ def test_many_days_still_render(ledger, page):
 
     text = page()
 
-    assert "60 days recorded, from 2027-01-01 to 2027-03-01." in text
-    assert text.count("<polyline") >= 2 * len(CANDIDATES)
+    assert "60 days recorded, from 1 January 2027 to 1 March 2027" in words(text)
+    assert text.count('<polyline class="line') == 3 * len(CANDIDATES)
+    recent, earlier = section(text, "record").split('<details class="earlier"')
+    assert recent.count('id="day-') == 14
+    assert "46 earlier days" in words(earlier) and earlier.count('id="day-') == 46
 
 
 def test_running_it_twice_changes_nothing(tmp_path, ledger):
@@ -203,6 +470,15 @@ def test_running_it_twice_changes_nothing(tmp_path, ledger):
 
     assert (tmp_path / "site" / "index.html").read_bytes() == first
     assert ledger.read_bytes() == before
+
+
+def test_the_page_needs_no_script_and_no_request(ledger, page):
+    record_two_days(ledger)
+
+    text = page()
+
+    assert "<script" not in text
+    assert not re.search(r"<(link|img|iframe)|@import|url\((?!data:)", text)
 
 
 def test_a_damaged_ledger_builds_no_page(tmp_path, ledger):

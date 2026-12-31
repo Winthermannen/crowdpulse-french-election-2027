@@ -12,10 +12,12 @@ from pydantic import ValidationError
 
 from fetchers.news import Headline, NewsError, fetch_headlines
 from fetchers.polymarket import PolymarketError, fetch_market_odds
+from jury.forecast import JuryReasons
 from jury.prompt import LeakError
 from jury.runner import JuryError, run_jury
 from mcp_server.alert import AlertError, send_alert
 from mcp_server.divergence import Forecast
+from mcp_server.jury_notes import NotesError, append_notes, notes_beside, read_notes, to_explain
 from mcp_server.ledger import (
     LEDGER,
     LedgerError,
@@ -23,6 +25,7 @@ from mcp_server.ledger import (
     append_snapshot,
     is_recorded,
     read_snapshot,
+    read_snapshots,
     tracked_candidates,
 )
 
@@ -44,11 +47,12 @@ def main(
     """
     now = clock()
     date = now.date()
+    reasons: list[JuryReasons] = []
     try:
         if is_recorded(ledger, date):
             logger.info("%s is already recorded, so nobody is asked again", date)
         else:
-            _record(ledger, now, sleep)
+            reasons = _record(ledger, now, sleep)
             logger.info("recorded %s", date)
     except (
         PolymarketError,
@@ -56,24 +60,37 @@ def main(
         LeakError,
         JuryError,
         LedgerError,
+        NotesError,
         ValidationError,
         OSError,
         HTTPException,
     ) as error:
         raise SystemExit(f"Failed, and nothing is recorded for {date}: {error}") from error
+    failures = []
+    if reasons:
+        try:
+            _record_reasons(ledger, date, reasons)
+        except (LedgerError, NotesError, OSError) as error:
+            failures.append(f"its reasons are not: {error}")
     try:
         alert = send_alert(read_snapshot(ledger, date))
+        logger.info("alert: %s, flagged: %s", alert.status, ", ".join(alert.flagged) or "nobody")
     except (LedgerError, AlertError) as error:
-        raise SystemExit(f"{date} is recorded, but its alert failed: {error}") from error
-    logger.info("alert: %s, flagged: %s", alert.status, ", ".join(alert.flagged) or "nobody")
+        failures.append(f"its alert failed: {error}")
+    if failures:
+        raise SystemExit(f"{date} is recorded, but {'; '.join(failures)}")
 
 
-def _record(ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]) -> None:
+def _record(
+    ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]
+) -> list[JuryReasons]:
+    """Record the snapshot and return the jurors' reasons, for every candidate."""
     candidates = tracked_candidates()
+    read_notes(notes_beside(ledger))  # a damaged file could not take the reasons later
     # The jury costs money, so it comes after the requests that can fail for free.
     odds = fetch_market_odds(candidates)
     headlines = fetch_headlines(now)
-    jury = run_jury(candidates, headlines, sleep)  # never give it the odds
+    verdict = run_jury(candidates, headlines, sleep)  # never give it the odds
     snapshot = Snapshot(
         date=now.date(),
         market_id=odds.market_id,
@@ -81,10 +98,19 @@ def _record(ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]
         news_summary=_summarise(headlines),
         forecasts=[
             Forecast(**forecast.model_dump(), crowd_prob=odds.probabilities[forecast.candidate])
-            for forecast in jury
+            for forecast in verdict.forecasts
         ],
     )
     append_snapshot(ledger, snapshot, candidates)
+    return verdict.reasons
+
+
+def _record_reasons(ledger: Path, date: datetime.date, reasons: Sequence[JuryReasons]) -> None:
+    """Keep the reasons for the candidates whose odds need one that day."""
+    *earlier, day = [day for day in read_snapshots(ledger) if day.date <= date]
+    explained = to_explain(day, earlier[-1] if earlier else None)
+    given = {reason.candidate: reason for reason in reasons}
+    append_notes(notes_beside(ledger), date, [given[name] for name in explained])
 
 
 def _summarise(headlines: Sequence[Headline]) -> str:
