@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date as Date
 from datetime import timedelta
 from html import escape
+from itertools import pairwise
 from math import ceil
 
 from mcp_server.divergence import THRESHOLD, Forecast
@@ -34,7 +35,7 @@ MARKS = """\
 </defs></svg>"""
 
 SHORTEST = 21  # days on the time axis: a young chart leaves room for the days to come
-HEIGHT, TOP, BOTTOM, LEFT = 222, 22, 26, 34
+HEIGHT, TOP, BOTTOM, LEFT = 222, 22, 26, 38
 LABELS = 122  # width of the labels beside the last day
 MARGIN = 18  # at least this much is left on the right, for half of a date
 LABEL_GAP = 17  # between the labels at the end of the lines
@@ -59,10 +60,10 @@ class Scale:
 
 def scale_for(highest: float) -> Scale:
     """Return the smallest tidy axis that holds `highest`."""
-    for top, step in ((0.02, 0.01), (0.05, 0.01), (0.1, 0.02), (0.2, 0.05), (0.3, 0.1)):
-        if highest <= top:
-            return Scale(top, step)
-    return Scale(min(ceil(highest * 10 - 1e-9) / 10, 1), 0.1 if highest <= 0.6 else 0.2)
+    for largest, step in ((0.05, 0.01), (0.1, 0.02), (0.2, 0.05), (0.6, 0.1), (1, 0.2)):
+        if highest <= largest:
+            break
+    return Scale(max(ceil(highest / step - 1e-9), 2) * step, step)
 
 
 def highest(forecasts: Sequence[Forecast]) -> float:
@@ -128,10 +129,8 @@ def trend(track: Track, scale: Scale, period: Period, width: int) -> str:
             f'y2="{y(0) + 5:.1f}"/><text class="tick" x="{x(date):.1f}" y="{HEIGHT - 6}" '
             f'text-anchor="middle">{short(date)}</text>'
         )
-    if len(track) > 1:
-        for name, (_, read) in FORECASTERS.items():
-            path = " ".join(f"{x(date):.1f},{y(read(forecast)):.1f}" for date, forecast in track)
-            parts.append(f'<polyline class="line {name}" points="{path}"/>')
+    for name, (_, read) in FORECASTERS.items():
+        parts.append(_line(name, [(date, x(date), y(read(forecast))) for date, forecast in track]))
     end = x(last)
     values = {name: read(latest) for name, (_, read) in FORECASTERS.items()}
     labels = _spread({name: y(value) for name, value in values.items()})
@@ -238,10 +237,32 @@ def _reading(date: Date, forecast: Forecast) -> str:
     )
 
 
+def _line(forecaster: str, points: Sequence[tuple[Date, float, float]]) -> str:
+    """Join the recorded days. Where days are missing, a paler line only bridges them."""
+    runs = [[points[0]]]
+    for point in points[1:]:
+        if (point[0] - runs[-1][-1][0]).days > 1:
+            runs.append([])
+        runs[-1].append(point)
+    parts = [
+        f'<line class="bridge {forecaster}" x1="{before[-1][1]:.1f}" y1="{before[-1][2]:.1f}" '
+        f'x2="{after[0][1]:.1f}" y2="{after[0][2]:.1f}"/>'
+        for before, after in pairwise(runs)
+    ]
+    for run in runs:
+        if len(run) > 1:
+            path = " ".join(f"{across:.1f},{down:.1f}" for _, across, down in run)
+            parts.append(f'<polyline class="line {forecaster}" points="{path}"/>')
+        elif run is not runs[-1]:  # the last day has its own mark
+            _, across, down = run[0]
+            parts.append(f'<circle class="{forecaster}" cx="{across:.1f}" cy="{down:.1f}" r="3"/>')
+    return "".join(parts)
+
+
 def _readouts(points: Sequence[tuple[float, Date, Forecast]], floor: float) -> str:
     """For each day, an area that shows its date and numbers above the chart while hovered."""
     places = [place for place, _, _ in points]
-    middles = [(a + b) / 2 for a, b in zip(places, places[1:])]
+    middles = [(a + b) / 2 for a, b in pairwise(places)]
     starts, ends = [LEFT, *middles], [*middles, places[-1] + 8]
     return "".join(
         f'<g class="day"><rect x="{start:.1f}" y="0" width="{end - start:.1f}" height="{HEIGHT}"/>'

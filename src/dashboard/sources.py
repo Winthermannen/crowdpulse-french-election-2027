@@ -37,6 +37,7 @@ class News:
     """What a day's `news_summary` says the jury read."""
 
     headlines: int
+    sources: int
     published: tuple[str, str]  # first and last date
     counts: list[tuple[str, int]]  # source id and headlines
 
@@ -69,4 +70,6 @@ def read_summary(summary: str) -> News | None:
     counts = [COUNT.fullmatch(part) for part in found[5].split(", ")] if found else []
     if not found or not all(counts):
         return None
-    return News(int(found[1]), (found[3], found[4]), [(c[1], int(c[2])) for c in counts])
+    return News(
+        int(found[1]), int(found[2]), (found[3], found[4]), [(c[1], int(c[2])) for c in counts]
+    )

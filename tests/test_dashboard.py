@@ -7,6 +7,7 @@ from html import unescape
 import pytest
 from fake_providers import ROOT
 
+from dashboard.charts import scale_for
 from dashboard.page import SPEC, main
 from dashboard.sources import spec_sources
 from fetchers.news import FEEDS
@@ -173,18 +174,56 @@ def test_one_day_is_drawn_as_labelled_points_without_lines(ledger, page):
 
 def test_each_candidate_has_the_crowd_and_both_jurors_on_the_same_axes(ledger, page):
     record_two_days(ledger)
+    record(
+        ledger,
+        "2026-12-30",
+        crowd_prob=(0.30, 0.50, 0.20),
+        ai_claude=(0.30, 0.49, 0.21),
+        ai_deepseek=(0.30, 0.49, 0.21),
+    )
 
     text = page()
 
-    assert "2 days recorded" in words(text)
+    assert "3 days recorded" in words(text)
     for name in CANDIDATES:
         chart = panel(text, name)
         assert chart.count("<svg") == 1
         for forecaster in ("crowd", "claude", "deepseek"):
+            # The 29th and 30th are joined. Nothing is recorded for the 28th, and it shows.
             assert chart.count(f'<polyline class="line {forecaster}"') == 1
+            assert chart.count(f'<line class="bridge {forecaster}"') == 1
+            assert chart.count(f'<circle class="{forecaster}"') == 1  # the 27th stands alone
     chart = words(panel(text, "Marine Le Pen"))
     assert "Crowd 30%" in chart and "Claude 30%" in chart and "DeepSeek 30%" in chart
     assert "27 Dec · Crowd 50% · Claude 44% · DeepSeek 50%" in chart  # the readout on hover
+
+
+@pytest.mark.parametrize("highest", [0.015, 0.04, 0.2, 0.47, 0.6, 0.65, 0.85, 0.95, 1.0])
+def test_an_axis_ends_on_one_of_its_evenly_spaced_lines(highest):
+    ticks = scale_for(highest).ticks
+
+    assert ticks[0] == 0 and ticks[-1] == pytest.approx(scale_for(highest).top)
+    assert ticks[-1] >= highest
+
+
+def test_a_candidate_who_is_no_longer_recorded_says_until_when(ledger, page):
+    record(ledger, "2026-12-27", **SAME)
+    snapshot = Snapshot(
+        date="2026-12-28",
+        market_id="79987",
+        question="French Presidential Election Winner",
+        news_summary="news",
+        forecasts=[
+            {"candidate": name, "crowd_prob": 0.5, "ai_claude": 0.5, "ai_deepseek": 0.5}
+            for name in ("Marine Le Pen", "Other")
+        ],
+    )
+    append_snapshot(ledger, snapshot, ("Marine Le Pen", "Other"))
+
+    text = page()
+
+    assert "last recorded on 27 December 2026" in words(panel(text, "Édouard Philippe"))
+    assert "last recorded" not in words(panel(text, "Marine Le Pen"))
 
 
 def test_a_candidate_with_small_chances_is_drawn_on_a_smaller_scale(ledger, page):

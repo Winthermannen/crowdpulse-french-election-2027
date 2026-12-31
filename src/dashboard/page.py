@@ -7,6 +7,7 @@ from base64 import b64encode
 from collections.abc import Sequence
 from datetime import date as Date
 from html import escape
+from itertools import pairwise
 from pathlib import Path
 from statistics import fmean
 
@@ -50,7 +51,7 @@ TITLE = "CrowdPulse: 2027 French Presidential Election"
 REPOSITORY = "https://github.com/Winthermannen/crowdpulse-french-election-2027"
 LEADING = 0.10  # whoever has reached this with any forecaster is drawn on the larger scale
 RECENT = 14  # recorded days that are listed without opening the earlier ones
-PANEL, GUTTER, COLUMNS = 368, 28, 3  # the grid of charts, in pixels
+PANEL, GUTTER, PER_ROW = 368, 28, 3  # the grid of charts, in pixels
 
 UNSCORED = (
     '<p class="note">There is no winner and no Brier Score before the election: scoring needs the '
@@ -170,7 +171,7 @@ def _forecasters(days: list[Snapshot]) -> str:
     )
     return (
         f'<dl class="forecasters"><div><dt>{mark("crowd")}The crowd</dt>'
-        "<dd>People who bet money on the result at Polymarket. The price is the chance.</dd></div>"
+        "<dd>People who bet money on the result at Polymarket. Their prices give the chances.</dd></div>"
         f"<div><dt>{mark('claude')}Claude</dt>"
         "<dd>An AI model by Anthropic in the US. The first juror.</dd></div>"
         f"<div><dt>{mark('deepseek')}DeepSeek</dt>"
@@ -213,11 +214,11 @@ def _today(days: list[Snapshot]) -> str:
 
 def _why(days: list[Snapshot], notes: dict[Date, list[JuryReasons]]) -> str:
     heading = "Why the jury sees it this way"
-    day = days[-1]
+    previous, day = [None, *days][-2:]
     intro = (
-        '<p class="intro">Each juror explains its own number for the jury’s three highest '
-        f"candidates, and for anyone the jury moved by more than {MOVE * 100:g} points since the previous "
-        "recorded day.</p>"
+        '<p class="intro">Each juror explains its own number for the jury’s three highest named '
+        f"candidates, and for any that moved by more than {MOVE * 100:g} points in the jury’s "
+        "average since the previous recorded day.</p>"
     )
     if day.date not in notes:
         missing = (
@@ -225,12 +226,11 @@ def _why(days: list[Snapshot], notes: dict[Date, list[JuryReasons]]) -> str:
             "them with their next forecast.</p>"
         )
         return _section("why", heading, intro, missing)
-    return _section("why", heading, intro, _reasons(days, len(days) - 1, notes[day.date]))
+    return _section("why", heading, intro, _reasons(day, previous, notes[day.date]))
 
 
-def _reasons(days: list[Snapshot], index: int, notes: list[JuryReasons]) -> str:
+def _reasons(day: Snapshot, previous: Snapshot | None, notes: list[JuryReasons]) -> str:
     """The reasons recorded for one day, each beside the odds it explains."""
-    day, previous = days[index], days[index - 1] if index else None
     forecasts = {forecast.candidate: forecast for forecast in day.forecasts}
     changes = jury_changes(day, previous)
     return "".join(
@@ -247,14 +247,13 @@ def _reasons(days: list[Snapshot], index: int, notes: list[JuryReasons]) -> str:
 
 
 def _argument(forecast: Forecast, note: JuryReasons, change: str) -> str:
-    quotes = "".join(
-        f"<div><h4>{mark(name)}{label} <strong>{escape(whole(odds))}</strong></h4>"
-        f"<blockquote>{escape(reason)}</blockquote></div>"
-        for name, label, odds, reason in (
-            ("claude", "Claude", forecast.ai_claude, note.claude),
-            ("deepseek", "DeepSeek", forecast.ai_deepseek, note.deepseek),
+    quotes = ""
+    for name, reason in (("claude", note.claude), ("deepseek", note.deepseek)):
+        label, read = FORECASTERS[name]
+        quotes += (
+            f"<div><h4>{mark(name)}{label} <strong>{escape(whole(read(forecast)))}</strong></h4>"
+            f"<blockquote>{escape(reason)}</blockquote></div>"
         )
-    )
     return (
         f'<article class="argument"><div class="subject"><h3>{_name(forecast.candidate)}</h3>'
         f'<p class="odds"><strong>{forecast.ai_avg:.1%}</strong> AI jury</p>'
@@ -287,7 +286,7 @@ def _trend(days: list[Snapshot]) -> str:
         "This is the first day, so there are only points: the lines start with the second "
         "recorded day.</p>"
         if len(days) == 1
-        else "Point at a day to read its numbers.</p>"
+        else "Point at a day to read its numbers. A pale line bridges days without a record.</p>"
     )
     if leading:
         parts.append(_panels(leading, found, max(map(peaks.get, leading)), period))
@@ -304,14 +303,20 @@ def _trend(days: list[Snapshot]) -> str:
 def _panels(names: list[str], found: dict[str, Track], peak: float, period: Period) -> str:
     """A grid of charts on one scale."""
     scale = scale_for(peak)
-    first = 1 + -len(names) % COLUMNS if peak >= LEADING else 1  # widened to fill the last row
+    first = 1 + -len(names) % PER_ROW if peak >= LEADING else 1  # widened to fill the last row
     widths = [first, *[1] * (len(names) - 1)]
     figures = "".join(
-        f'<figure class="span-{width}"><figcaption>{_name(name)}</figcaption>'
+        f'<figure class="span-{width}"><figcaption>{_name(name)}'
+        f"{_until(found[name][-1][0], period)}</figcaption>"
         f"{trend(found[name], scale, period, width * PANEL + (width - 1) * GUTTER)}</figure>"
         for name, width in zip(names, widths)
     )
     return f'<div class="panels">{figures}</div>'
+
+
+def _until(last: Date, period: Period) -> str:
+    """Say so when a candidate is no longer recorded, because the chart ends early."""
+    return f' <span class="until">last recorded on {_long(last)}</span>' if last < period[1] else ""
 
 
 # --- The gap ---
@@ -353,7 +358,8 @@ def _record(
     days: list[Snapshot], notes: dict[Date, list[JuryReasons]], sources: list[Source]
 ) -> str:
     entries = [
-        _day(days, index, notes.get(day.date, []), sources) for index, day in enumerate(days)
+        _day(day, previous, notes.get(day.date, []), sources, latest=day is days[-1])
+        for previous, day in pairwise([None, *days])
     ][::-1]
     earlier = "".join(entries[RECENT:])
     if earlier:
@@ -372,9 +378,13 @@ def _record(
     )
 
 
-def _day(days: list[Snapshot], index: int, notes: list[JuryReasons], sources: list[Source]) -> str:
-    day = days[index]
-    latest = index == len(days) - 1
+def _day(
+    day: Snapshot,
+    previous: Snapshot | None,
+    notes: list[JuryReasons],
+    sources: list[Source],
+    latest: bool,
+) -> str:
     rows = "".join(
         f'<tr><th scope="row">{_name(f.candidate)}</th><td>{f.crowd_prob:.2%}</td>'
         f"<td>{f.ai_claude:.2%}</td><td>{f.ai_deepseek:.2%}</td><td>{f.ai_avg:.2%}</td>"
@@ -385,7 +395,7 @@ def _day(days: list[Snapshot], index: int, notes: list[JuryReasons], sources: li
         f'<th scope="col">{label}</th>'
         for label in ("Candidate", "Crowd", "Claude", "DeepSeek", "AI jury", "Gap")
     )
-    reasons = "" if latest else _reasons(days, index, notes)  # the latest have their own section
+    reasons = "" if latest else _reasons(day, previous, notes)  # the latest have their own section
     return (
         f'<details id="day-{day.date}"{" open" if latest else ""}><summary>'
         f'<span class="date">{_long(day.date)}</span> <span class="mean">mean gap '
@@ -409,7 +419,7 @@ def _news(summary: str, sources: list[Source]) -> str:
     )
     first, last = map(escape, news.published)
     return (
-        f"{news.headlines} election headlines from {len(news.counts)} sources, published {first} "
+        f"{news.headlines} election headlines from {news.sources} sources, published {first} "
         f"to {last}: {listed}"
     )
 

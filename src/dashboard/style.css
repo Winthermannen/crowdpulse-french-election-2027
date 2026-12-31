@@ -1,5 +1,5 @@
 /* Laid out for a desktop screen, 1160px wide. The three forecasters have one colour each, and
-   nothing else on the page uses those colours. */
+   no other data uses those colours. */
 
 @font-face {
   font-family: "Libre Franklin";
@@ -137,12 +137,15 @@ blockquote { margin-top: 8px; font: 1.1875rem/1.5 var(--serif); text-wrap: prett
 .span-2 { grid-column: span 2; }
 .span-3 { grid-column: span 3; }
 figcaption { font-size: 1.0625rem; }
+.until { font-size: 0.875rem; color: var(--muted); }
 #trend h3 { margin-top: 48px; font-size: 1.25rem; font-weight: 750; }
 #trend h3 + p { max-width: 78ch; margin-block: 4px 20px; text-wrap: pretty; }
 .trend { display: block; width: 100%; height: auto; font: 12px var(--sans); font-variant-numeric: tabular-nums; }
 .tick { fill: var(--muted); }
 .notch { stroke: var(--muted); }
 .line { fill: none; stroke: var(--series); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; }
+.bridge { stroke: var(--series); stroke-width: 1.5px; opacity: 0.35; }
+.trend circle { fill: var(--series); }
 .leader { stroke: var(--series); stroke-width: 1.5px; }
 .label { fill: var(--ink); font-size: 13px; stroke: #fff; stroke-width: 4px; paint-order: stroke; }
 .label tspan { font-weight: 750; }

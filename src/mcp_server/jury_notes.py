@@ -32,7 +32,8 @@ def to_explain(day: Snapshot, previous: Snapshot | None) -> list[str]:
     They are the three highest candidates, and everyone who moved by more than 6 points since
     the `previous` recorded day. `Other` is nobody in particular, so it counts only if it moved.
     """
-    ranked = sorted(day.forecasts, key=lambda forecast: forecast.ai_avg, reverse=True)
+    # Rounded, so that a tie stays a tie: the candidate listed first then comes first.
+    ranked = sorted(day.forecasts, key=lambda forecast: round(forecast.ai_avg, 9), reverse=True)
     names = [forecast.candidate for forecast in ranked]
     highest = [name for name in names if name != "Other"][:HIGHEST]
     changes = jury_changes(day, previous)
@@ -68,7 +69,10 @@ def read_notes(path: Path) -> dict[datetime.date, list[JuryReasons]]:
     """Return the reasons recorded for each date. A date without any is absent."""
     if not path.exists():
         return {}
-    text = path.read_bytes().decode("utf-8")
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise NotesError(f"{path.name} is not UTF-8: {error}") from error
     header, *rows = csv.reader(io.StringIO(text, newline="")) if text else [[]]
     # Without the final newline, the next row would be glued to the last one.
     if header != HEADER or not text.endswith("\n"):

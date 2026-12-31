@@ -56,7 +56,7 @@ The email goes through Resend rather than SMTP: it needs one API key and no mail
 | `data/jury_notes.csv` | Append-only [reasons](#jury-notes) that the jurors gave for their odds |
 | `data/candidates.json` | Tracked candidates plus `Other` |
 | `src/fetchers/` | Polymarket odds; news via RSS and Atom |
-| `src/mcp_server/` | FastMCP server exposing the tools below |
+| `src/mcp_server/` | FastMCP server exposing the tools below, and the two recorded files: `ledger.py` and `jury_notes.py` |
 | `src/jury/` | Queries each juror independently; validates responses against a strict Pydantic/JSON schema. `claude_code.py` runs the Claude juror on a subscription; `errors.py` holds the error every juror raises |
 | `src/scoring/` | Multi-class Brier Score |
 | `src/pipeline.py` | One day's run, from odds and news to the alert: [Daily run](#daily-run) |
@@ -91,7 +91,7 @@ A failure ends the run with exit code 1 and a message that says whether the day 
 - **While recording the reasons**: the snapshot is recorded and the alert is still sent, but that day keeps no reasons, because nobody is asked twice about one day.
 - **In step 5**: the snapshot is recorded. A later run that day only sends the alert.
 
-To run it locally, set the keys from `.env.example` in the environment, because `.env` is not loaded. It asks the real jurors, which costs money, and writes to `data/predictions.csv`, whatever `DRY_RUN` says: that setting only holds back the email.
+To run it locally, set the keys from `.env.example` in the environment, because `.env` is not loaded. It asks the real jurors, which costs money, and writes to `data/predictions.csv` and `data/jury_notes.csv`, whatever `DRY_RUN` says: that setting only holds back the email.
 
 ```
 pip install -e .
@@ -122,13 +122,13 @@ It shows:
 - **An opening sentence** with what each forecaster gives the crowd's favourite, and the named candidate on whom jury and crowd differ most;
 - **The latest day**: every candidate, `Other` included, with the crowd, Claude and DeepSeek on one horizontal scale, and their numbers;
 - **Why**: the jurors' [reasons](#jury-notes) recorded for the latest day, each beside that juror's odds, with how far the jury's average moved since the previous recorded day. If the day has none, the page says so;
-- **Over time**: one chart per candidate, `Other` included, with the crowd, Claude and DeepSeek on the same axes and a date scale. The candidates to whom any forecaster has ever given 10% share one scale, and the others share a smaller one. Hovering over a day shows its numbers. The date axis covers at least 21 days, so a young chart leaves room for the days to come;
-- **The gap** (`ai_avg - crowd_prob`, in percentage points) for every candidate, on the latest day and over time, with the [alert line](#divergence-alert) marked at +3 and -3 points, and the mean absolute gap over all recorded days;
+- **Over time**: one chart per candidate, `Other` included, with the crowd, Claude and DeepSeek on the same axes and a date scale. The candidates to whom any forecaster has ever given 10% share one scale, and the others share a smaller one. Hovering over a day shows its numbers, a pale line bridges days without a record, and a candidate who is no longer recorded has the last date beside the name. The date axis covers at least 21 days, so a young chart leaves room for the days to come;
+- **The gap** (`ai_avg - crowd_prob`, in percentage points) for every candidate of the latest day, on that day and over time, with the [alert line](#divergence-alert) marked at +3 and -3 points, and the mean absolute gap over all recorded days;
 - **Every recorded day**, latest first, in a table with the crowd, each juror's own answer, the jury's average and the gap, the crowd's favourite first, and the reasons recorded for earlier days. Only the latest day is open, and days before the latest 14 are folded together;
 - **A note** that there is no winner and no Brier Score before the election, and that the page names no leader between crowd and jury, as the [scoreboard](#scoreboard) does;
 - **The news sources**, each with its name, a link to its site and to its feed, what it covers, language and lean, and under each recorded day the sources that fed it, read from that day's `news_summary`. A `news_summary` the page cannot read is shown as recorded.
 
-The crowd, Claude and DeepSeek have one colour and one shape each on the whole page (a dark bar, an orange circle, a blue diamond), so they can be told apart without colour.
+The crowd, Claude and DeepSeek have one colour and one shape each on the whole page (a dark bar, an orange circle, a blue diamond). In the charts over time the shape and the name stand at the last day, and hovering names each value on the others.
 
 **One list of sources.** The feed list in `src/fetchers/news.py` decides which sources exist. The names, topics, languages and leans are read from the [Sources](#sources) table in this file, never copied into the code, and a test fails if the two disagree. So the page lists the sources configured now. The ledger holds only source ids, so a source used on an earlier day and since removed (franceinfo, France 24 and RFI) shows there as "no longer configured", without a name or link, and the page says so.
 
@@ -454,7 +454,7 @@ date,candidate,claude,deepseek
 
 **Whose odds are explained**, by the jury's average (`ai_avg`):
 
-- the three highest candidates. `Other` is not one of them, because it is nobody in particular;
+- the three highest candidates. `Other` is not one of them, because it is nobody in particular. In a tie, the one that `data/candidates.json` lists first comes first;
 - everyone, `Other` included, whose average moved by **more than** 6 percentage points, up or down, since the previous recorded day. Exactly 6 is not enough, and a rounding error of 1e-9 is allowed for. On the first recorded day, and for a candidate that the previous day did not hold, there is no move.
 
 **Why every juror gives every reason.** Who needs a reason is known only once both jurors have answered. Asking again would tell a juror something about the other's answer and about earlier days, against the [anti-anchoring rule](#anti-anchoring-rule), and would get an explanation made up afterwards. So each juror gives a short reason for every candidate in its one answer, and the daily run records those that are needed and drops the rest.

@@ -70,6 +70,14 @@ def test_other_is_not_one_of_the_three_but_is_explained_when_it_moves():
     ]
 
 
+def test_a_tie_for_third_place_goes_to_the_one_listed_first():
+    now = day(A=0.4, B=0.3, C=0.15, D=0.15)
+    now.forecasts[3] = now.forecasts[3].model_copy(update={"ai_claude": 0.16, "ai_deepseek": 0.14})
+
+    # In binary floats, the average of 0.16 and 0.14 is slightly more than 0.15.
+    assert to_explain(now, None) == ["A", "B", "C"]
+
+
 def test_a_candidate_that_was_not_tracked_before_has_not_moved():
     before = day(A=0.4, B=0.3, C=0.3)
 
@@ -111,10 +119,11 @@ def test_without_a_file_there_are_no_notes(notes):
         "date,candidate,claude,deepseek\nyesterday,A,x,y\n",
         "date,candidate,claude,deepseek\n2027-01-05,A,x\n",
         "date,candidate,claude,deepseek\n2027-01-05,A,x,y,z\n",
+        "date,candidate,claude,deepseek\n2027-01-05,É,x,y\n",  # not UTF-8
     ],
 )
 def test_a_damaged_file_is_reported(notes, damage):
-    notes.write_text(damage, encoding="utf-8")
+    notes.write_text(damage, encoding="latin-1")
 
     with pytest.raises(NotesError, match="jury_notes.csv"):
         read_notes(notes)
