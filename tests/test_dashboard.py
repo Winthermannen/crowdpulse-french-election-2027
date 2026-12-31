@@ -11,7 +11,7 @@ from fetchers.news import FEEDS
 from mcp_server.ledger import COLUMNS, Snapshot, append_snapshot
 
 CANDIDATES = ("Marine Le Pen", "Édouard Philippe", "Other")
-SAME = dict.fromkeys(("crowd_prob", "ai_claude", "ai_gemini", "ai_deepseek"), (0.5, 0.3, 0.2))
+SAME = dict.fromkeys(("crowd_prob", "ai_claude", "ai_deepseek"), (0.5, 0.3, 0.2))
 
 
 @pytest.fixture
@@ -58,7 +58,6 @@ def record_two_days(ledger):
         ),
         crowd_prob=(0.50, 0.30, 0.20),
         ai_claude=(0.44, 0.36, 0.20),
-        ai_gemini=(0.47, 0.33, 0.20),
         ai_deepseek=(0.50, 0.30, 0.20),
     )
     record(
@@ -66,7 +65,6 @@ def record_two_days(ledger):
         "2026-12-29",
         crowd_prob=(0.30, 0.50, 0.20),
         ai_claude=(0.30, 0.49, 0.21),
-        ai_gemini=(0.30, 0.49, 0.21),
         ai_deepseek=(0.30, 0.49, 0.21),
     )
 
@@ -108,12 +106,12 @@ def test_the_table_holds_every_day_with_each_jurors_own_answer(ledger, page):
 
     text = page()
 
-    # Columns: crowd, Claude, Gemini, DeepSeek, jury average, gap in points.
+    # Columns: crowd, Claude, DeepSeek, jury average, gap in points.
     assert (
-        "<tr><td>Marine Le Pen</td><td>50.00%</td><td>44.00%</td><td>47.00%</td><td>50.00%</td>"
+        "<tr><td>Marine Le Pen</td><td>50.00%</td><td>44.00%</td><td>50.00%</td>"
         "<td>47.00%</td><td>-3.00</td></tr>"
     ) in text
-    assert "<th>Claude</th>" in text and "<th>Gemini</th>" in text and "<th>DeepSeek</th>" in text
+    assert "<th>Claude</th>" in text and "<th>DeepSeek</th>" in text
     assert text.index('id="day-2026-12-29"') < text.index('id="day-2026-12-27"')  # latest first
 
 

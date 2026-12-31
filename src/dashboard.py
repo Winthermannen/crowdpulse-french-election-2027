@@ -141,7 +141,7 @@ def _charts(days: list[Snapshot], names: list[str]) -> str:
     if not days:
         return head + "<p>Nothing to draw yet.</p>"
     intro = (
-        '<p>The crowd is Polymarket; the jury is the average of Claude, Gemini and DeepSeek. '
+        '<p>The crowd is Polymarket; the jury is the average of Claude and DeepSeek. '
         '<span class="key crowd"></span>Crowd<span class="key jury"></span>AI jury</p>'
     )
     return head + intro + '<div class="charts">' + "".join(_candidate(days, n) for n in names) + "</div>"
@@ -232,7 +232,7 @@ def _colour(index: int, count: int) -> str:
 def _day_sections(days: list[Snapshot], sources: list[Source]) -> str:
     head = (
         "<h2>Every recorded day</h2><p>Each juror's own answer, the jury's average (the mean of "
-        "the three) and the gap in percentage points. The latest day comes first.</p>"
+        "the two) and the gap in percentage points. The latest day comes first.</p>"
     )
     if not days:
         return head + "<p>No day is recorded yet.</p>"
@@ -242,13 +242,13 @@ def _day_sections(days: list[Snapshot], sources: list[Source]) -> str:
 def _day(day: Snapshot, sources: list[Source]) -> str:
     rows = "".join(
         f"<tr><td>{escape(f.candidate)}</td><td>{f.crowd_prob:.2%}</td><td>{f.ai_claude:.2%}</td>"
-        f"<td>{f.ai_gemini:.2%}</td><td>{f.ai_deepseek:.2%}</td><td>{f.ai_avg:.2%}</td>"
+        f"<td>{f.ai_deepseek:.2%}</td><td>{f.ai_avg:.2%}</td>"
         f"<td>{points(f.diff)}</td></tr>"
         for f in sorted(day.forecasts, key=lambda f: f.crowd_prob, reverse=True)
     )
     return (
         f'<section id="day-{day.date}"><h3>{day.date}</h3>'
-        f"<table><tr><th>Candidate</th><th>Crowd</th><th>Claude</th><th>Gemini</th>"
+        f"<table><tr><th>Candidate</th><th>Crowd</th><th>Claude</th>"
         f"<th>DeepSeek</th><th>AI jury</th><th>Gap</th></tr>{rows}</table>"
         f"<p>News: {_news(day.news_summary, sources)}</p></section>"
     )

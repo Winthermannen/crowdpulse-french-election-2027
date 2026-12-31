@@ -49,7 +49,6 @@ def record_two_days(ledger):
         "2026-12-27",
         crowd_prob=(0.50, 0.30, 0.20),
         ai_claude=(0.44, 0.36, 0.20),
-        ai_gemini=(0.47, 0.33, 0.20),
         ai_deepseek=(0.50, 0.30, 0.20),
     )
     record(  # gaps of 0, -1 and +1 points
@@ -57,7 +56,6 @@ def record_two_days(ledger):
         "2026-12-29",
         crowd_prob=(0.30, 0.50, 0.20),
         ai_claude=(0.30, 0.49, 0.21),
-        ai_gemini=(0.30, 0.49, 0.21),
         ai_deepseek=(0.30, 0.49, 0.21),
     )
 
@@ -82,9 +80,9 @@ def test_it_shows_the_latest_day_and_the_gap_over_time(readme, ledger):
     assert "no Brier Score before the election" in text
     # The crowd's favourite comes first.
     assert (
-        "| Édouard Philippe | 50.00% | 49.00% | -1.00 | 49.00% | 49.00% | 49.00% |\n"
-        "| Marine Le Pen | 30.00% | 30.00% | +0.00 | 30.00% | 30.00% | 30.00% |\n"
-        "| Other | 20.00% | 21.00% | +1.00 | 21.00% | 21.00% | 21.00% |\n"
+        "| Édouard Philippe | 50.00% | 49.00% | -1.00 | 49.00% | 49.00% |\n"
+        "| Marine Le Pen | 30.00% | 30.00% | +0.00 | 30.00% | 30.00% |\n"
+        "| Other | 20.00% | 21.00% | +1.00 | 21.00% | 21.00% |\n"
     ) in text
     assert "Diverging by 3 points or more: nobody." in text
     # (3 + 3 + 0) / 3 = 2 and (0 + 1 + 1) / 3 = 0.67, so 1.33 over both days.
@@ -98,7 +96,6 @@ def test_it_names_the_candidates_that_diverge_on_the_latest_day(readme, ledger):
         "2026-12-27",
         crowd_prob=(0.50, 0.30, 0.20),
         ai_claude=(0.44, 0.36, 0.20),
-        ai_gemini=(0.47, 0.33, 0.20),
         ai_deepseek=(0.50, 0.30, 0.20),
     )
 
@@ -120,7 +117,7 @@ def test_a_second_update_changes_nothing(readme, ledger):
 
 
 def test_the_history_keeps_to_the_latest_14_days(readme, ledger):
-    same = dict.fromkeys(("crowd_prob", "ai_claude", "ai_gemini", "ai_deepseek"), (0.5, 0.3, 0.2))
+    same = dict.fromkeys(("crowd_prob", "ai_claude", "ai_deepseek"), (0.5, 0.3, 0.2))
     for day in range(1, 17):
         record(ledger, datetime.date(2027, 1, day), **same)
 

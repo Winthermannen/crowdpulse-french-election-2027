@@ -17,7 +17,6 @@ import pytest
 from fake_providers import (
     CLAUDE,
     DEEPSEEK,
-    GEMINI,
     KEYS,
     ROOT,
     TRACKED,
@@ -26,7 +25,6 @@ from fake_providers import (
     claude_says,
     deepseek_says,
     failure,
-    gemini_says,
 )
 
 from fetchers.betting import mentions_betting
@@ -78,13 +76,12 @@ def run(waits):
 
 def test_jury_returns_every_jurors_probabilities_and_their_average(run, providers):
     providers.answers[CLAUDE] = claude_says(answer(le_pen=0.44, bardella=0.36))
-    providers.answers[GEMINI] = gemini_says(answer(le_pen=0.47, bardella=0.33))
 
     forecasts = run()
 
     assert [forecast.candidate for forecast in forecasts] == TRACKED
     le_pen = forecasts[TRACKED.index("Marine Le Pen")]
-    assert (le_pen.ai_claude, le_pen.ai_gemini, le_pen.ai_deepseek) == (0.44, 0.47, 0.5)
+    assert (le_pen.ai_claude, le_pen.ai_deepseek) == (0.44, 0.5)
     assert le_pen.ai_avg == pytest.approx(0.47)
 
 
@@ -112,7 +109,6 @@ def prompts(providers):
     """Every prompt sent, by provider, retries included."""
     return {
         CLAUDE: [body["messages"][0]["content"] for body in providers.sent_to(CLAUDE)],
-        GEMINI: [body["input"] for body in providers.sent_to(GEMINI)],
         DEEPSEEK: [body["messages"][0]["content"] for body in providers.sent_to(DEEPSEEK)],
     }
 
@@ -172,8 +168,8 @@ def test_the_jury_cannot_reach_the_market_or_the_ledger():
 
 def test_no_juror_sees_the_market_or_another_jurors_answer(run, providers):
     """Every juror answers badly once, so the retries are checked too."""
-    marks = {CLAUDE: 0.4111, GEMINI: 0.4222, DEEPSEEK: 0.4333}
-    says = {CLAUDE: claude_says, GEMINI: gemini_says, DEEPSEEK: deepseek_says}
+    marks = {CLAUDE: 0.4111, DEEPSEEK: 0.4333}
+    says = {CLAUDE: claude_says, DEEPSEEK: deepseek_says}
     for url, mark in marks.items():
         wrong = says[url](answer(le_pen=mark, bardella=0.9))
         right = says[url](answer(le_pen=mark, bardella=0.8 - mark))
@@ -188,7 +184,7 @@ def test_no_juror_sees_the_market_or_another_jurors_answer(run, providers):
     forecasts = run(news)
 
     assert forecasts[TRACKED.index("Marine Le Pen")].ai_claude == 0.4111
-    assert len(providers.requests) == 6
+    assert len(providers.requests) == 4
     for _, _, body in providers.requests:
         text = json.dumps(json.loads(body), ensure_ascii=False)
         assert not re.search("polymarket|kalshi|crowd|79987", text, re.IGNORECASE)
@@ -196,7 +192,7 @@ def test_no_juror_sees_the_market_or_another_jurors_answer(run, providers):
             assert str(mark) not in text
         for probability in filter(None, odds.probabilities.values()):
             assert f"{probability:.4f}" not in text
-    # All three read the same text, both times.
+    # Both read the same text, both times.
     [prompt] = {prompt for sent in prompts(providers).values() for prompt in sent}
     assert prompt == build_prompt(TRACKED, news)
 
@@ -233,7 +229,7 @@ def test_a_candidate_name_that_carries_odds_is_refused(name):
 
 # --- The requests ---
 
-# Keywords that both Claude's and Gemini's documentation list as supported.
+# Keywords that both Claude's and DeepSeek's documentation list as supported.
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -272,16 +268,6 @@ def test_requests_follow_each_providers_documentation(run, providers):
     ]
     assert providers.headers_to(CLAUDE)["authorization"] == "Bearer claude-key"
     assert providers.headers_to(CLAUDE)["anthropic-version"] == "2026-10-21"
-    assert providers.sent_to(GEMINI) == [
-        {
-            "model": "gemini-4-carbon",
-            "input": prompt,
-            "generation_config": {"thinking_level": "medium"},
-            "response_format": {"type": "text", "mime_type": "application/json", "schema": SCHEMA},
-            "store": False,
-        }
-    ]
-    assert providers.headers_to(GEMINI)["x-goog-api-key"] == "gemini-key"
     assert providers.sent_to(DEEPSEEK) == [
         {
             "model": "deepseek-flash",
@@ -339,7 +325,7 @@ def with_entry(**entry):
     ],
 )
 @pytest.mark.parametrize(
-    ("url", "says"), [(CLAUDE, claude_says), (GEMINI, gemini_says), (DEEPSEEK, deepseek_says)]
+    ("url", "says"), [(CLAUDE, claude_says), (DEEPSEEK, deepseek_says)]
 )
 def test_an_invalid_answer_is_rejected_after_three_attempts(
     run, providers, waits, url, says, content, reason
@@ -368,7 +354,7 @@ def test_a_total_that_is_off_by_exactly_the_tolerance_is_accepted(run, providers
 
 
 @pytest.mark.parametrize("status", [429, 500, 503, 529])
-@pytest.mark.parametrize("url", [CLAUDE, GEMINI, DEEPSEEK])
+@pytest.mark.parametrize("url", [CLAUDE, DEEPSEEK])
 def test_a_temporary_failure_is_asked_again(run, providers, waits, url, status):
     providers.answers[url] = [failure(status), providers.answers[url]]
 
@@ -379,7 +365,7 @@ def test_a_temporary_failure_is_asked_again(run, providers, waits, url, status):
 
 @pytest.mark.parametrize("status", [400, 401, 402, 403, 404])
 @pytest.mark.parametrize(
-    ("url", "name"), [(CLAUDE, "claude"), (GEMINI, "gemini"), (DEEPSEEK, "deepseek")]
+    ("url", "name"), [(CLAUDE, "claude"), (DEEPSEEK, "deepseek")]
 )
 def test_a_request_that_would_fail_again_is_not_repeated(run, providers, waits, url, name, status):
     providers.answers[url] = failure(status, "check your account")
@@ -399,10 +385,8 @@ def test_a_request_that_would_fail_again_is_not_repeated(run, providers, waits, 
         (CLAUDE, httpx2.ConnectError("no route to host"), "claude: no usable response", 3),
         (CLAUDE, b"<html>", "claude: unexpected response", 3),
         (CLAUDE, claude_says(answer(), content=None), "claude: unexpected response", 3),
-        (GEMINI, gemini_says(answer(), status="incomplete"), "gemini: stopped with incomplete", 3),
-        (GEMINI, {"error": "?"}, "gemini: unexpected response shape", 3),
-        (GEMINI, b"<html>", "gemini: the response is not JSON", 3),
-        (GEMINI, urllib.error.URLError("no route to host"), "gemini: .*no route to host", 3),
+        (DEEPSEEK, b"<html>", "deepseek: the response is not JSON", 3),
+        (DEEPSEEK, urllib.error.URLError("no route to host"), "deepseek: .*no route to host", 3),
         (DEEPSEEK, deepseek_says(answer(), finish_reason="length"), "stopped with length", 3),
         (DEEPSEEK, deepseek_says(None), "deepseek: Invalid JSON", 3),
         (DEEPSEEK, {"choices": []}, "deepseek: unexpected response shape", 3),
@@ -417,7 +401,7 @@ def test_an_incomplete_answer_is_never_used(run, providers, url, reply, reason, 
     assert len(providers.sent_to(url)) == attempts
 
 
-@pytest.mark.parametrize("url", [GEMINI, DEEPSEEK])
+@pytest.mark.parametrize("url", [DEEPSEEK])
 def test_an_error_whose_body_breaks_off_is_asked_again(run, providers, waits, url):
     class BrokenBody(io.BytesIO):
         def read(self, *args):
@@ -434,10 +418,8 @@ def test_every_failed_juror_is_named(run, providers):
     providers.answers[CLAUDE] = failure(401)
     providers.answers[DEEPSEEK] = failure(402)
 
-    with pytest.raises(JuryError, match="claude: answered 401.*deepseek: answered 402") as raised:
+    with pytest.raises(JuryError, match="claude: answered 401.*deepseek: answered 402"):
         run()
-
-    assert "gemini" not in str(raised.value)
 
 
 @pytest.mark.parametrize("name", KEYS)

@@ -87,7 +87,7 @@ def _without_repeats(pairs: list[tuple[str, object]]) -> dict[str, object]:
 def answer_schema(candidates: Sequence[str]) -> dict[str, object]:
     """Return the JSON Schema for the providers that can enforce one.
 
-    It uses only keywords that both Claude and Gemini accept, so the limits on numbers, on
+    It uses only keywords that both Claude and DeepSeek accept, so the limits on numbers, on
     repeated names and on the total are left to `parse_answer`.
     """
     forecast = {

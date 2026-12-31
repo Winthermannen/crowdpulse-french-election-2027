@@ -1,1 +1,1 @@
-date,market_id,question,candidate,crowd_prob,ai_claude,ai_gemini,ai_deepseek,ai_avg,news_summary,actual_outcome
+date,market_id,question,candidate,crowd_prob,ai_claude,ai_deepseek,ai_avg,news_summary,actual_outcome

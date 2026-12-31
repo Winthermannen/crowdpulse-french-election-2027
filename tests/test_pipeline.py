@@ -9,14 +9,12 @@ import pytest
 from fake_providers import (
     CLAUDE,
     DEEPSEEK,
-    GEMINI,
     ROOT,
     TRACKED,
     FakeProviders,
     answer,
     claude_says,
     failure,
-    gemini_says,
 )
 
 from fetchers.news import FEEDS, fetch_headlines
@@ -24,7 +22,7 @@ from fetchers.polymarket import EVENT_URL
 from pipeline import main
 
 NOW = datetime(2026, 12, 26, 18, tzinfo=UTC)
-JURORS = (CLAUDE, GEMINI, DEEPSEEK)
+JURORS = (CLAUDE, DEEPSEEK)
 RESEND = "https://api.resend.com/emails"
 
 
@@ -70,7 +68,6 @@ def rows(ledger):
 
 def test_a_run_records_the_crowd_and_the_jury_for_the_day(run, ledger, network):
     network.answers[CLAUDE] = claude_says(answer(le_pen=0.44, bardella=0.36))
-    network.answers[GEMINI] = gemini_says(answer(le_pen=0.47, bardella=0.33))
 
     run()
 
@@ -81,11 +78,7 @@ def test_a_run_records_the_crowd_and_the_jury_for_the_day(run, ledger, network):
     assert le_pen["question"] == "French Presidential Election Winner"
     # Recorded price 0.4995, normalised by hand in test_polymarket.py.
     assert float(le_pen["crowd_prob"]) == pytest.approx(0.493090, abs=1e-6)
-    assert (le_pen["ai_claude"], le_pen["ai_gemini"], le_pen["ai_deepseek"]) == (
-        "0.44",
-        "0.47",
-        "0.5",
-    )
+    assert (le_pen["ai_claude"], le_pen["ai_deepseek"]) == ("0.44", "0.5")
     assert float(le_pen["ai_avg"]) == pytest.approx(0.47)
 
 
@@ -168,10 +161,10 @@ def test_a_run_that_failed_to_send_can_be_repeated(run, ledger, live_email, netw
 
 
 def test_a_failed_juror_means_nothing_is_recorded_or_sent(run, ledger, live_email, network):
-    network.answers[GEMINI] = failure(400, "check your account")
+    network.answers[DEEPSEEK] = failure(400, "check your account")
     before = ledger.read_bytes()
 
-    with pytest.raises(SystemExit, match="nothing is recorded for 2026-12-26.*gemini.*400"):
+    with pytest.raises(SystemExit, match="nothing is recorded for 2026-12-26.*deepseek.*400"):
         run()
 
     assert ledger.read_bytes() == before

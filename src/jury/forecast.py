@@ -14,9 +14,8 @@ class JuryForecast(BaseModel):
 
     candidate: str
     ai_claude: Probability
-    ai_gemini: Probability
     ai_deepseek: Probability
 
     @property
     def ai_avg(self) -> float:
-        return fmean((self.ai_claude, self.ai_gemini, self.ai_deepseek))
+        return fmean((self.ai_claude, self.ai_deepseek))

@@ -25,7 +25,7 @@ FIXTURES = ROOT / "tests/fixtures"
 FIXTURES_RECORDED_AT = datetime(2026, 12, 26, 12, tzinfo=UTC)
 TRACKED = json.loads((ROOT / "data/candidates.json").read_text(encoding="utf-8"))["candidates"]
 HEADER = (
-    "date,market_id,question,candidate,crowd_prob,ai_claude,ai_gemini,ai_deepseek,"
+    "date,market_id,question,candidate,crowd_prob,ai_claude,ai_deepseek,"
     "ai_avg,news_summary,actual_outcome"
 )
 
@@ -101,7 +101,7 @@ def forecasts(**changes):
     Each change maps a column to the probabilities of those three.
     """
     leaders = ("Marine Le Pen", "Jordan Bardella", "Other")
-    columns = ("crowd_prob", "ai_claude", "ai_gemini", "ai_deepseek")
+    columns = ("crowd_prob", "ai_claude", "ai_deepseek")
     return [
         {"candidate": name}
         | {
@@ -134,7 +134,7 @@ def test_record_snapshot_appends_one_row_per_candidate(call, ledger):
     recorded = rows(ledger)
     assert [row["candidate"] for row in recorded] == TRACKED
     le_pen = recorded[TRACKED.index("Marine Le Pen")]
-    assert float(le_pen.pop("ai_avg")) == pytest.approx(0.48)
+    assert float(le_pen.pop("ai_avg")) == pytest.approx(0.47)
     assert le_pen == {
         "date": "2026-12-26",
         "market_id": "79987",
@@ -142,7 +142,6 @@ def test_record_snapshot_appends_one_row_per_candidate(call, ledger):
         "candidate": "Marine Le Pen",
         "crowd_prob": "0.5",
         "ai_claude": "0.44",
-        "ai_gemini": "0.5",
         "ai_deepseek": "0.5",
         "news_summary": 'Le débat est fixé, dit "Le Pen".\nTrois candidats absents.',
         "actual_outcome": "",
@@ -184,7 +183,6 @@ def test_second_run_on_a_recorded_date_is_skipped(call, ledger):
         (lambda day: day["forecasts"].pop(0), "Gabriel Attal"),
         (lambda day: day["forecasts"].append(day["forecasts"][0]), "Gabriel Attal"),
         (lambda day: day["forecasts"][0].update(candidate="Emmanuel Micron"), "Emmanuel Micron"),
-        (lambda day: day["forecasts"][-1].update(ai_gemini=0.25), "ai_gemini"),
         (lambda day: day["forecasts"][-1].update(crowd_prob=0.1), "crowd_prob"),
         (lambda day: day["forecasts"][-1].update(ai_claude=20), "ai_claude"),
         (lambda day: day["forecasts"][0].pop("ai_deepseek"), "ai_deepseek"),
@@ -267,8 +265,7 @@ def test_get_news_returns_the_latest_headlines(call, network):
 # Le Pen: crowd 50%, jury 44%. Bardella: crowd 30%, jury 36%. Everyone else agrees.
 DIVERGING = {
     "ai_claude": (0.40, 0.40, 0.2),
-    "ai_gemini": (0.45, 0.35, 0.2),
-    "ai_deepseek": (0.47, 0.33, 0.2),
+    "ai_deepseek": (0.48, 0.32, 0.2),
 }
 
 
@@ -317,16 +314,14 @@ Jordan Bardella
   AI average:  36.00%
   Difference:  +6.00 points
   Claude:      40.00%
-  Gemini:      35.00%
-  DeepSeek:    33.00%
+  DeepSeek:    32.00%
 
 Marine Le Pen
   Crowd:       50.00%
   AI average:  44.00%
   Difference:  -6.00 points
   Claude:      40.00%
-  Gemini:      45.00%
-  DeepSeek:    47.00%
+  DeepSeek:    48.00%
 
 News summary
 
@@ -338,7 +333,7 @@ Trois candidats absents.
 
 def test_exactly_three_points_is_still_flagged_after_the_ledger_round_trip(call):
     jury = (0.5, 0.29, 0.21)
-    day = snapshot(crowd_prob=(0.5, 0.26, 0.24), ai_claude=jury, ai_gemini=jury, ai_deepseek=jury)
+    day = snapshot(crowd_prob=(0.5, 0.26, 0.24), ai_claude=jury, ai_deepseek=jury)
     call("record_snapshot", **day)
 
     result = call("send_divergence_alert", date="2026-12-26")

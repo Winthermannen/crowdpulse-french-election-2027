@@ -71,7 +71,6 @@ def _text(snapshot: Snapshot, flagged: Sequence[Forecast]) -> str:
   AI average:  {forecast.ai_avg:.2%}
   Difference:  {forecast.diff * 100:+.2f} points
   Claude:      {forecast.ai_claude:.2%}
-  Gemini:      {forecast.ai_gemini:.2%}
   DeepSeek:    {forecast.ai_deepseek:.2%}
 """
         for forecast in flagged

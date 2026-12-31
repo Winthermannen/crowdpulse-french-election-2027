@@ -16,11 +16,9 @@ import httpx2
 ROOT = Path(__file__).parent.parent
 TRACKED = json.loads((ROOT / "data/candidates.json").read_text(encoding="utf-8"))["candidates"]
 CLAUDE = "https://api.anthropic.com/v1/messages"
-GEMINI = "https://generativelanguage.googleapis.com/v1/interactions"
 DEEPSEEK = "https://api.deepseek.com/chat/completions"
 KEYS = {
     "ANTHROPIC_API_KEY": "claude-key",
-    "GEMINI_API_KEY": "gemini-key",
     "DEEPSEEK_API_KEY": "deepseek-key",
 }
 
@@ -58,21 +56,6 @@ def claude_says(written, **changes):
     } | changes
 
 
-def gemini_says(written, **changes):
-    return {
-        "id": "v1_ChdXS0l4YWZX",
-        "object": "interaction",
-        "model": "gemini-4-carbon",
-        "status": "completed",
-        "created": "2026-12-26T18:00:00Z",
-        "updated": "2026-12-26T18:00:30Z",
-        "steps": [
-            {"type": "thought", "signature": "EqQB"},
-            {"type": "model_output", "content": [{"type": "text", "text": text_of(written)}]},
-        ],
-    } | changes
-
-
 def deepseek_says(written, **changes):
     choice = {
         "index": 0,
@@ -107,7 +90,6 @@ class FakeProviders:
     def __init__(self):
         self.answers = {
             CLAUDE: claude_says(answer()),
-            GEMINI: gemini_says(answer()),
             DEEPSEEK: deepseek_says(answer()),
         }
         self.requests = []
