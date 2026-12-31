@@ -1,21 +1,36 @@
 """One day's run: `python -m pipeline`. SPEC.md, "Daily run", explains the order and failures."""
 
 import datetime
+import json
 import logging
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from http.client import HTTPException
 from pathlib import Path
+from typing import NamedTuple
 
 from pydantic import ValidationError
 
-from fetchers.news import Headline, NewsError, fetch_headlines
+from fetchers.evidence import EvidenceError
+from fetchers.news import Headline, NewsError, read_news
+from fetchers.polls import fetch_evidence
 from fetchers.polymarket import PolymarketError, fetch_market_odds
+from jury.briefing import Briefing
 from jury.forecast import JuryReasons
-from jury.prompt import LeakError
+from jury.prompt import PROMPT_VERSION, LeakError, template_hash
 from jury.runner import JuryError, run_jury
 from mcp_server.alert import AlertError, send_alert
+from mcp_server.day_record import (
+    DayRecord,
+    HeadlineLink,
+    JurorRecord,
+    PromptUsed,
+    RecordError,
+    read_records,
+    records_beside,
+    write_record,
+)
 from mcp_server.divergence import Forecast
 from mcp_server.jury_notes import NotesError, append_notes, notes_beside, read_notes, to_explain
 from mcp_server.ledger import (
@@ -47,29 +62,35 @@ def main(
     """
     now = clock()
     date = now.date()
-    reasons: list[JuryReasons] = []
+    recorded: Recorded | None = None
     try:
         if is_recorded(ledger, date):
             logger.info("%s is already recorded, so nobody is asked again", date)
         else:
-            reasons = _record(ledger, now, sleep)
+            recorded = _record(ledger, now, sleep)
             logger.info("recorded %s", date)
     except (
         PolymarketError,
         NewsError,
+        EvidenceError,
         LeakError,
         JuryError,
         LedgerError,
         NotesError,
+        RecordError,
         ValidationError,
         OSError,
         HTTPException,
     ) as error:
         raise SystemExit(f"Failed, and nothing is recorded for {date}: {error}") from error
     failures = []
-    if reasons:
+    if recorded is not None:
         try:
-            _record_reasons(ledger, date, reasons)
+            write_record(records_beside(ledger), recorded.day)
+        except (RecordError, OSError) as error:
+            failures.append(f"its day record is not: {error}")
+        try:
+            _record_reasons(ledger, date, recorded.reasons)
         except (LedgerError, NotesError, OSError) as error:
             failures.append(f"its reasons are not: {error}")
     try:
@@ -81,28 +102,51 @@ def main(
         raise SystemExit(f"{date} is recorded, but {'; '.join(failures)}")
 
 
-def _record(
-    ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]
-) -> list[JuryReasons]:
-    """Record the snapshot and return the jurors' reasons, for every candidate."""
+class Recorded(NamedTuple):
+    """What a run adds to the files beside the ledger."""
+
+    reasons: list[JuryReasons]
+    day: DayRecord
+
+
+def _record(ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]) -> Recorded:
+    """Record the snapshot and return what else is kept: the jurors' reasons and the day record."""
     candidates = tracked_candidates()
-    read_notes(notes_beside(ledger))  # a damaged file could not take the reasons later
+    # A damaged file could not take what is added later.
+    read_notes(notes_beside(ledger))
+    read_records(records_beside(ledger))
     # The jury costs money, so it comes after the requests that can fail for free.
     odds = fetch_market_odds(candidates)
-    headlines = fetch_headlines(now)
-    verdict = run_jury(candidates, headlines, sleep)  # never give it the odds
+    news = read_news(now, candidates=candidates)
+    briefing = Briefing(now.date(), news.headlines, fetch_evidence(now))
+    verdict = run_jury(candidates, briefing, sleep)  # never give it the odds
+    # Built before the ledger changes, so that a record that cannot be built records nothing.
+    day = DayRecord(
+        date=now.date(),
+        prompt=PromptUsed(version=PROMPT_VERSION, sha256=template_hash()),
+        evidence=briefing.evidence,
+        headlines=[
+            HeadlineLink(source=h.source, link=h.link, published=h.published)
+            for h in briefing.headlines
+        ],
+        failed_feeds=news.failed,
+        jurors={
+            name: JurorRecord(model=reply.model, build=reply.build, answer=json.loads(reply.text))
+            for name, reply in verdict.replies.items()
+        },
+    )
     snapshot = Snapshot(
         date=now.date(),
         market_id=odds.market_id,
         question=odds.question,
-        news_summary=_summarise(headlines),
+        news_summary=_summarise(briefing.headlines),
         forecasts=[
             Forecast(**forecast.model_dump(), crowd_prob=odds.probabilities[forecast.candidate])
             for forecast in verdict.forecasts
         ],
     )
     append_snapshot(ledger, snapshot, candidates)
-    return verdict.reasons
+    return Recorded(verdict.reasons, day)
 
 
 def _record_reasons(ledger: Path, date: datetime.date, reasons: Sequence[JuryReasons]) -> None:

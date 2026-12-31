@@ -4,7 +4,9 @@ import datetime
 
 import pytest
 from fake_providers import ROOT
+from test_day_record import record as day_record
 
+from mcp_server.day_record import records_beside, write_record
 from mcp_server.ledger import COLUMNS, Snapshot, append_snapshot
 from scoreboard import main
 
@@ -156,3 +158,65 @@ def test_the_repository_readme_matches_the_repository_ledger(tmp_path):
     main(readme, ROOT / "data/predictions.csv")
 
     assert readme.read_bytes() == (ROOT / "README.md").read_bytes()
+
+
+# --- The series ---
+
+
+def test_before_any_day_record_the_recorded_day_is_called_a_pilot(readme, ledger):
+    record_two_days(ledger)
+
+    main(readme, ledger)
+
+    text = readme.read_text(encoding="utf-8")
+    assert "The series has not started." in text
+    assert "a pilot, when the jurors read only the news" in text
+    assert "starts with the next daily run" in text
+
+
+def test_the_series_starts_on_the_first_day_with_a_record_and_the_pilot_is_not_counted(
+    readme, ledger
+):
+    record_two_days(ledger)  # 2026-12-27 and 2026-12-29
+    same = dict.fromkeys(("crowd_prob", "ai_claude", "ai_deepseek"), (0.5, 0.3, 0.2))
+    record(ledger, "2026-12-30", **same)
+    record(ledger, "2026-12-31", **same)
+    for day in (datetime.date(2026, 12, 30), datetime.date(2026, 12, 31)):
+        write_record(records_beside(ledger), day_record(day))
+
+    main(readme, ledger)
+
+    text = readme.read_text(encoding="utf-8")
+    assert "The series started on 2026-12-30, the first day on which the jurors also read" in text
+    assert "In the series, 2 days recorded, from 2026-12-30 to 2026-12-31." in text
+    assert "2 earlier pilot days, with only the news, are not counted." in text
+    # Only the two series days are in the tables and the mean: both have no gap.
+    assert "| 2026-12-29 |" not in text and "| 2026-12-27 |" not in text
+    assert "0.00 points over all series days" in text
+    assert "### Chance of winning, 2026-12-31" in text
+
+
+def test_one_pilot_day_is_counted_in_the_singular(readme, ledger):
+    same = dict.fromkeys(("crowd_prob", "ai_claude", "ai_deepseek"), (0.5, 0.3, 0.2))
+    record(ledger, "2026-12-31", **same)
+    record(ledger, "2027-01-01", **same)
+    write_record(records_beside(ledger), day_record(datetime.date(2027, 1, 1)))
+
+    main(readme, ledger)
+
+    text = readme.read_text(encoding="utf-8")
+    assert "In the series, 1 day recorded, on 2027-01-01. 1 earlier pilot day, with only" in text
+    assert "is not counted" in text
+
+
+def test_a_damaged_day_record_stops_the_update(readme, ledger):
+    record_two_days(ledger)
+    folder = records_beside(ledger)
+    folder.mkdir()
+    (folder / "2026-12-29.json").write_text("{}", encoding="utf-8")
+    before = readme.read_bytes()
+
+    with pytest.raises(SystemExit, match="not updated.*2026-12-29.json"):
+        main(readme, ledger)
+
+    assert readme.read_bytes() == before

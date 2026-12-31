@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from html import escape
@@ -8,10 +9,13 @@ from urllib.robotparser import RobotFileParser
 import pytest
 
 from fetchers.http import USER_AGENT, get_bytes
-from fetchers.news import FEEDS, NewsError, fetch_headlines
+from fetchers.news import FEEDS, NewsError, fetch_headlines, read_news
 
 FIXTURES = Path(__file__).parent / "fixtures/news"
 NOW = datetime(2026, 12, 26, 18, tzinfo=UTC)
+CANDIDATES = json.loads((Path(__file__).parent.parent / "data/candidates.json").read_text())[
+    "candidates"
+]
 RECORDED = {feed.url: (FIXTURES / f"{feed.name}.xml").read_bytes() for feed in FEEDS}
 
 
@@ -523,3 +527,165 @@ def test_a_headline_about_a_jurors_model_is_dropped(title):
 )
 def test_the_first_name_claude_and_ai_in_general_are_kept(title):
     assert titles(feed_of(item(title))) == [title]
+
+
+# --- Headlines that name a candidate ---
+
+
+def named(get):
+    """The titles that are kept when the tracked candidates count, and none if nothing is."""
+    try:
+        return [h.title for h in fetch_headlines(NOW, get=get, candidates=CANDIDATES)]
+    except NewsError:
+        return []
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "David Lisnard réclame une baisse des impôts",
+        "Lisnard : « le pays est à genoux »",
+        "Dominique de Villepin à Berlin",
+        "Villepin à Berlin",
+        "Édouard Philippe présente son programme",
+        "Mélenchon en meeting au Havre",
+        "MELENCHON en meeting au Havre",
+        "Marine Le Pen devant la Cour de cassation",
+        "La famille Le Pen se réunit",
+        "Retailleau, Attal et Hollande dînent ensemble",
+        "Glucksmann publie un livre",
+        "Bardella inaugure une permanence",
+    ],
+)
+def test_an_item_that_names_a_tracked_candidate_counts_without_election_words(title):
+    with pytest.raises(NewsError):
+        titles(feed_of(item(title)))
+    assert named(feed_of(item(title))) == [title]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Philippe le Bel, un roi entre deux mondes",  # a first name is not Édouard Philippe
+        "Le roi Philippe visite Bruxelles",
+        "Other chose à faire cette semaine",  # "Other" stands for nobody in particular
+        "Le budget de la Sécurité sociale adopté",
+        "Les parents Lepenseur et leurs enfants",
+    ],
+)
+def test_a_name_that_is_not_a_tracked_candidate_does_not_count(title):
+    assert named(feed_of(item(title))) == []
+
+
+def test_a_surname_that_is_also_a_first_name_counts_only_with_the_first_name():
+    assert named(feed_of(item("Édouard Philippe en visite"))) == ["Édouard Philippe en visite"]
+    assert named(feed_of(item("Philippe Poutou en visite"))) == []
+
+
+def test_a_source_abroad_naming_a_candidate_must_still_mention_france():
+    get = from_one(
+        "tagesschau",
+        item("Hollande trifft Scholz zum Gespräch"),
+        item("Hollande, ancien président français, parle"),
+    )
+
+    assert named(get) == ["Hollande, ancien président français, parle"]
+
+
+def test_headlines_that_name_a_candidate_are_still_filtered_for_betting():
+    get = feed_of(item("Lisnard donné à 29 % sur Polymarket"), item("Lisnard en meeting"))
+
+    assert named(get) == ["Lisnard en meeting"]
+
+
+def test_a_source_gives_its_slots_to_the_items_that_name_a_candidate_first():
+    minor = [
+        item(f"Présidentielle : appel {n}", date=f"Sat, 26 Dec 2026 1{n}:00:00 GMT")
+        for n in range(3)
+    ]
+    older = item("Lisnard répond à ses détracteurs", date="Sun, 20 Dec 2026 08:00:00 GMT")
+
+    kept = named(from_one("upr", *minor, older))
+
+    assert "Lisnard répond à ses détracteurs" in kept
+    assert "Présidentielle : appel 0" not in kept  # the oldest of the three gave way
+    assert len(kept) == 3
+
+
+def test_without_candidates_the_slots_go_to_the_newest_as_before():
+    minor = [
+        item(f"Présidentielle : appel {n}", date=f"Sat, 26 Dec 2026 1{n}:00:00 GMT")
+        for n in range(3)
+    ]
+    older = item("Présidentielle : Lisnard répond", date="Sun, 20 Dec 2026 08:00:00 GMT")
+
+    assert "Présidentielle : Lisnard répond" not in titles(from_one("upr", *minor, older))
+
+
+def test_a_full_list_gives_every_sources_first_place_to_an_item_that_names_a_candidate():
+    """The first places go one to a source, and a source's first is the item that names one."""
+
+    def get(url):
+        name = next(feed.name for feed in FEEDS if feed.url == url)
+        return feed_of(
+            item(f"Présidentielle France {name} première", date="Sat, 26 Dec 2026 12:00:00 GMT"),
+            item(f"Présidentielle France {name} deuxième", date="Sat, 26 Dec 2026 11:00:00 GMT"),
+            item(f"Lisnard France {name} troisième", date="Sat, 26 Dec 2026 05:00:00 GMT"),
+        )(url)
+
+    chosen = named(get)
+
+    assert len(chosen) == 60
+    assert sum(t.startswith("Lisnard") for t in chosen) == len(FEEDS)
+    # The 14 places left go to the newest of what the sources still have.
+    assert sum(t.endswith("première") for t in chosen) == 60 - len(FEEDS)
+    assert not any(t.endswith("deuxième") for t in chosen)
+
+
+# --- Feeds that failed ---
+
+
+def test_a_feed_that_failed_is_reported_with_the_reason():
+    def get(url):
+        if url == FEEDS[0].url:
+            raise HTTPError(url, 403, "Forbidden", {}, None)
+        if url == FEEDS[1].url:
+            return b"<rss><channel><item><title>Un</item></channel></rss>"
+        return recorded_feeds(url)
+
+    news = read_news(NOW, get=get)
+
+    failed = {failure.feed: failure.error for failure in news.failed}
+    assert set(failed) == {FEEDS[0].name, FEEDS[1].name}
+    assert "403" in failed[FEEDS[0].name]
+    assert failed[FEEDS[1].name]
+    assert news.headlines
+
+
+def test_a_feed_with_nothing_on_the_election_has_not_failed():
+    news = read_news(NOW, get=from_one("lacroix", item("Présidentielle : débat")))
+
+    assert news.failed == []
+
+
+def test_a_long_reason_is_cut():
+    def get(url):
+        raise OSError("x" * 1000)
+
+    with pytest.raises(NewsError):
+        read_news(NOW, get=get)
+
+    def some(url):
+        if url == FEEDS[0].url:
+            raise OSError("x" * 1000)
+        return recorded_feeds(url)
+
+    [failure] = read_news(NOW, get=some).failed
+    assert len(failure.error) <= 200
+
+
+def test_fetch_headlines_gives_the_same_headlines_as_read_news():
+    assert (
+        fetch_headlines(NOW, recorded_feeds, CANDIDATES)
+        == read_news(NOW, recorded_feeds, CANDIDATES).headlines
+    )

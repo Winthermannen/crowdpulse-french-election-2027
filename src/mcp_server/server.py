@@ -50,8 +50,11 @@ def create_server(
 
     @mcp.tool(annotations={"readOnlyHint": True})
     def get_news() -> list[Headline]:
-        """Read the latest French election headlines, without any that mention betting odds."""
-        return fetch_headlines(clock())
+        """Read the latest French election headlines, without any that mention betting odds.
+
+        An item counts if it is about the election or names a tracked candidate.
+        """
+        return fetch_headlines(clock(), candidates=candidates)
 
     # On the event loop, two simultaneous calls to this server cannot both find the date
     # unrecorded.

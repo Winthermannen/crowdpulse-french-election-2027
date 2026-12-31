@@ -6,7 +6,7 @@ import re
 import textwrap
 import unicodedata
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -45,6 +45,10 @@ AI = re.compile(  # "ai" in lowercase is a French verb
     r"\b(?:IA|AI|KI|(?i:chatgpt|chatbots?|intelligence artificielle|artificial intelligence"
     r"|künstliche intelligenz|inteligencia artificial))\b"
 )
+
+# A surname that is also a common first name counts only beside the first name.
+AMBIGUOUS_SURNAMES = {"philippe"}
+MAX_ERROR = 200
 
 logger = logging.getLogger(__name__)
 
@@ -126,64 +130,129 @@ class Headline:
     published: datetime
 
 
+@dataclass(frozen=True)
+class FailedFeed:
+    """A feed that could not be read, which is not the same as one with nothing to say."""
+
+    feed: str
+    error: str
+
+
+@dataclass(frozen=True)
+class News:
+    headlines: list[Headline]
+    failed: list[FailedFeed]
+
+
 def could_anchor(headline: Headline) -> bool:
     """Say whether the headline could show a juror betting odds or another juror's forecast."""
-    text = f"{headline.title} {headline.summary}"
-    return mentions_betting(text, headline.link) or _names_a_juror(f"{text} {headline.link}")
+    return could_anchor_text(f"{headline.title} {headline.summary}", headline.link)
+
+
+def could_anchor_text(text: str, markup: str) -> bool:
+    """Say whether wording that a juror would read could show it betting odds or a juror's forecast.
+
+    `markup` is everything else that came with the text, such as its link.
+    """
+    return mentions_betting(text, markup) or _names_a_juror(f"{text} {markup}")
 
 
 def _names_a_juror(text: str) -> bool:
     return bool(JUROR.search(text) or (CLAUDE.search(text) and AI.search(text)))
 
 
-def fetch_headlines(now: datetime, get: Callable[[str], bytes] = get_bytes) -> list[Headline]:
-    """Return the latest French-election headlines, newest first.
+def fetch_headlines(
+    now: datetime, get: Callable[[str], bytes] = get_bytes, candidates: Sequence[str] = ()
+) -> list[Headline]:
+    """Return the latest French-election headlines, newest first. See `read_news`."""
+    return read_news(now, get, candidates).headlines
 
-    Items that mention betting odds, prediction markets or a juror's model are left out, so the
-    result is safe to show to jurors. No source gives more than `MAX_PER_SOURCE`, and when there
-    are too many headlines the busiest sources lose theirs first. A broken feed is logged and skipped;
+
+def read_news(
+    now: datetime, get: Callable[[str], bytes] = get_bytes, candidates: Sequence[str] = ()
+) -> News:
+    """Return the latest French-election headlines, newest first, and the feeds that failed.
+
+    An item counts if it is about the election or names one of the `candidates`. Items that
+    mention betting odds, prediction markets or a juror's model are left out, so the result is
+    safe to show to jurors. No source gives more than `MAX_PER_SOURCE`, items that name a
+    candidate take a source's slots first, and when there are too many headlines the busiest
+    sources lose theirs first. A broken feed is logged, skipped and returned in `failed`;
     `NewsError` means that no feed gave anything usable.
     """
+    names = _names_pattern(candidates)
     with ThreadPoolExecutor(PARALLEL_READS) as pool:
-        by_feed = list(pool.map(lambda feed: _read(feed, now, get), FEEDS))
+        by_feed = list(pool.map(lambda feed: _read(feed, now, get, names), FEEDS))
 
     seen: set[str] = set()
-    ranked: list[tuple[int, Headline]] = []
-    for headlines in by_feed:
+    ranked: list[tuple[int, bool, Headline]] = []
+    for headlines, _ in by_feed:
         kept = 0
-        for headline in sorted(headlines, key=_published, reverse=True):
+        for headline in sorted(
+            headlines, key=lambda h: (not _names(h, names), -h.published.timestamp())
+        ):
             if kept < MAX_PER_SOURCE and headline.title.casefold() not in seen:
                 seen.add(headline.title.casefold())
-                ranked.append((kept, headline))
+                ranked.append((kept, not _names(headline, names), headline))
                 kept += 1
     if not ranked:
         raise NewsError("no feed returned a usable election headline")
 
-    # Every source's latest comes before any source's second.
-    ranked.sort(key=lambda entry: (entry[0], now - entry[1].published))
-    chosen = [headline for _, headline in ranked[:MAX_HEADLINES]]
-    return sorted(chosen, key=_published, reverse=True)
+    # Every source's best comes before any source's second, and a headline that names a
+    # candidate before one that does not.
+    ranked.sort(key=lambda entry: (entry[0], entry[1], now - entry[2].published))
+    chosen = [headline for _, _, headline in ranked[:MAX_HEADLINES]]
+    failed = [failure for _, failure in by_feed if failure]
+    return News(sorted(chosen, key=_published, reverse=True), failed)
+
+
+def _names_pattern(candidates: Sequence[str]) -> re.Pattern[str] | None:
+    """Match a tracked candidate by full name or surname, ignoring case and accents."""
+    forms = set()
+    for candidate in candidates:
+        first, _, surname = candidate.partition(" ")
+        if not surname:  # "Other" is nobody in particular
+            continue
+        forms.add(candidate)
+        surname = surname.removeprefix("de ")
+        if surname.casefold() not in AMBIGUOUS_SURNAMES:
+            forms.add(surname)
+    if not forms:
+        return None
+    alternatives = "|".join(re.escape(_unaccented(form)) for form in sorted(forms))
+    return re.compile(rf"\b(?:{alternatives})\b")
+
+
+def _unaccented(text: str) -> str:
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().casefold()
+
+
+def _names(headline: Headline, names: re.Pattern[str] | None) -> bool:
+    return bool(names and names.search(_unaccented(f"{headline.title} {headline.summary}")))
 
 
 def _published(headline: Headline) -> datetime:
     return headline.published
 
 
-def _read(feed: Feed, now: datetime, get: Callable[[str], bytes]) -> list[Headline]:
+def _read(
+    feed: Feed, now: datetime, get: Callable[[str], bytes], names: re.Pattern[str] | None
+) -> tuple[list[Headline], FailedFeed | None]:
     try:
-        headlines = _parse(feed, get(feed.url))
+        headlines = _parse(feed, get(feed.url), names)
     # An encoding that the parser does not know is a LookupError or a ValueError.
     except (OSError, HTTPException, ET.ParseError, LookupError, ValueError) as error:
         logger.warning("skipping feed %s: %s", feed.name, error)
-        return []
+        reason = textwrap.shorten(" ".join(str(error).split()) or type(error).__name__, MAX_ERROR)
+        return [], FailedFeed(feed.name, reason)
     return [
         headline
         for headline in headlines
         if now - MAX_AGE <= headline.published <= now + CLOCK_SKEW
-    ]
+    ], None
 
 
-def _parse(feed: Feed, body: bytes) -> list[Headline]:
+def _parse(feed: Feed, body: bytes, names: re.Pattern[str] | None) -> list[Headline]:
     root = _parse_xml(body)
     items = [_rss_fields(item) for item in root.iter("item")]
     items += [_atom_fields(entry) for entry in root.iter(f"{ATOM}entry")]
@@ -203,7 +272,7 @@ def _parse(feed: Feed, body: bytes) -> list[Headline]:
         headline = Headline(title, summary, feed.name, link, published)
         # Shortening can turn a harmless phrase into betting talk: "cote de popularité" into "cote".
         if (
-            ELECTION.search(text)
+            (ELECTION.search(text) or _names(headline, names))
             and (not feed.abroad or FRANCE.search(text))
             and not could_anchor(headline)
         ):

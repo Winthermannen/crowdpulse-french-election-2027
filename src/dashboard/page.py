@@ -28,9 +28,11 @@ from dashboard.charts import (
     trend,
     whole,
 )
+from dashboard.evidence import day_notes, is_pilot, poll_section, series_note, what_they_read
 from dashboard.sources import Source, known_sources, read_summary
 from fetchers.news import FEEDS
 from jury.forecast import JuryReasons
+from mcp_server.day_record import DayRecord, RecordError, read_records, records_beside, series_start
 from mcp_server.divergence import THRESHOLD, Forecast, flag_divergences
 from mcp_server.jury_notes import (
     MOVE,
@@ -67,30 +69,45 @@ HISTORY_NOTE = (
 
 
 def main(output: Path = SITE, ledger: Path = LEDGER, spec: Path = SPEC) -> None:
-    """Write `index.html` in the `output` folder, from the ledger, its notes and the sources."""
+    """Write `index.html` in the `output` folder, from the ledger, its notes, the day records and
+    the sources."""
     try:
         days = read_snapshots(ledger)
         notes = read_notes(notes_beside(ledger))
-    except (LedgerError, NotesError) as error:
+        records = read_records(records_beside(ledger))
+    except (LedgerError, NotesError, RecordError) as error:
         raise SystemExit(f"The dashboard is not built: {error}") from error
     sources = known_sources(spec.read_text(encoding="utf-8"), FEEDS)
     output.mkdir(parents=True, exist_ok=True)
-    (output / "index.html").write_bytes(render(days, notes, sources).encode("utf-8"))
+    (output / "index.html").write_bytes(render(days, notes, sources, records).encode("utf-8"))
 
 
 def render(
-    days: list[Snapshot], notes: dict[Date, list[JuryReasons]], sources: list[Source]
+    days: list[Snapshot],
+    notes: dict[Date, list[JuryReasons]],
+    sources: list[Source],
+    records: dict[Date, DayRecord] | None = None,
 ) -> str:
-    sections = [_top(days)]
+    records = records or {}
+    sections = [_top(days, records)]
     if days:
         sections += [
             _today(days),
             _why(days, notes),
             _trend(days),
-            _gap(days),
-            _record(days, notes, sources),
+            _gap(days, records),
+            _record(days, notes, sources, records),
         ]
-    body = [MARKS, _masthead(bool(days)), "<main>", *sections, _sources(sources), "</main>"]
+        if records:
+            sections.insert(2, poll_section(records))
+    body = [
+        MARKS,
+        _masthead(bool(days), bool(records)),
+        "<main>",
+        *sections,
+        _sources(sources),
+        "</main>",
+    ]
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
@@ -109,11 +126,12 @@ def _style() -> str:
     return style
 
 
-def _masthead(recorded: bool) -> str:
+def _masthead(recorded: bool, poll: bool) -> str:
     links = "".join(
         f'<a href="#{name}">{label}</a>'
         for name, label in (
             ("today", "Latest"),
+            *((("poll", "The poll"),) if poll else ()),
             ("why", "The jury’s reasons"),
             ("trend", "Over time"),
             ("gap", "The gap"),
@@ -135,14 +153,14 @@ def _section(name: str, heading: str, *parts: str) -> str:
 # --- The opening ---
 
 
-def _top(days: list[Snapshot]) -> str:
+def _top(days: list[Snapshot], records: dict[Date, DayRecord]) -> str:
     return (
         '<section id="top"><div class="lede"><h1>Who will win the French presidency in 2027?</h1>'
-        f"{_lede(days)}</div>{_forecasters(days)}</section>"
+        f"{_lede(days, records)}</div>{_forecasters(days, records)}</section>"
     )
 
 
-def _lede(days: list[Snapshot]) -> str:
+def _lede(days: list[Snapshot], records: dict[Date, DayRecord]) -> str:
     if not days:
         return f'<p class="answer">No day is recorded yet.</p>{UNSCORED}'
     day = days[-1]
@@ -163,14 +181,16 @@ def _lede(days: list[Snapshot]) -> str:
         f'<p class="split">Crowd and jury are furthest apart on {_who(split.candidate)}: '
         f"{escape(whole(split.crowd_prob))} from the crowd, {escape(whole(split.ai_avg))} from "
         f'the jury.</p><p class="recorded">{recorded}</p>'
+        f"{series_note(records, _earlier(days, records))}"
     )
 
 
-def _forecasters(days: list[Snapshot]) -> str:
+def _forecasters(days: list[Snapshot], records: dict[Date, DayRecord]) -> str:
     news = read_summary(days[-1].news_summary) if days else None
-    read = (
+    headlines = (
         f"the same {news.headlines} election headlines" if news else "the same election headlines"
     )
+    read = what_they_read(records.get(days[-1].date) if days else None, headlines)
     return (
         f'<dl class="forecasters"><div><dt>{mark("crowd")}The crowd</dt>'
         "<dd>People who bet money on the result at Polymarket. Their prices give the chances.</dd></div>"
@@ -332,7 +352,7 @@ def _until(last: Date, period: Period) -> str:
 # --- The gap ---
 
 
-def _gap(days: list[Snapshot]) -> str:
+def _gap(days: list[Snapshot], records: dict[Date, DayRecord]) -> str:
     day = days[-1]
     period = (days[0].date, day.date)
     found = tracks(days)
@@ -356,19 +376,42 @@ def _gap(days: list[Snapshot]) -> str:
         '<span class="sides"><span>Crowd higher</span><span>Jury higher</span></span></th>'
         '<th scope="col">Points</th><th scope="col">Over time</th></tr></thead>'
         f"<tbody>{rows}</tbody></table>",
-        f'<p class="note">Over all recorded days and candidates, the mean gap is '
-        f"{fmean(map(mean_gap, days)):.2f} points, ignoring the sign.</p>",
+        f'<p class="note">Over {_counted(days, records)} and all candidates, the mean gap is '
+        f"{fmean(map(mean_gap, _series(days, records))):.2f} points, ignoring the sign.</p>",
     )
 
 
 # --- Every recorded day ---
 
 
+def _earlier(days: list[Snapshot], records: dict[Date, DayRecord]) -> int:
+    """How many recorded days come before the series."""
+    start = series_start(records)
+    return sum(start is not None and day.date < start for day in days)
+
+
+def _series(days: list[Snapshot], records: dict[Date, DayRecord]) -> list[Snapshot]:
+    """The days that count: those of the series, or all of them until it has started."""
+    start = series_start(records)
+    return [day for day in days if start is not None and day.date >= start] or days
+
+
+def _counted(days: list[Snapshot], records: dict[Date, DayRecord]) -> str:
+    counted = _series(days, records)
+    if len(counted) == len(days):
+        return "all recorded days"
+    count = f"{len(counted)} {'day' if len(counted) == 1 else 'days'}"
+    return f"the {count} of the series, without the pilot,"
+
+
 def _record(
-    days: list[Snapshot], notes: dict[Date, list[JuryReasons]], sources: list[Source]
+    days: list[Snapshot],
+    notes: dict[Date, list[JuryReasons]],
+    sources: list[Source],
+    records: dict[Date, DayRecord],
 ) -> str:
     entries = [
-        _day(day, previous, notes.get(day.date, []), sources, latest=day is days[-1])
+        _day(day, previous, notes.get(day.date, []), sources, records, latest=day is days[-1])
         for previous, day in pairwise([None, *days])
     ][::-1]
     earlier = "".join(entries[RECENT:])
@@ -393,6 +436,7 @@ def _day(
     previous: Snapshot | None,
     notes: list[JuryReasons],
     sources: list[Source],
+    records: dict[Date, DayRecord],
     latest: bool,
 ) -> str:
     rows = "".join(
@@ -406,12 +450,17 @@ def _day(
         for label in ("Candidate", "Crowd", "Claude", "DeepSeek", "AI jury", "Gap")
     )
     reasons = "" if latest else _reasons(day, previous, notes)  # the latest have their own section
+    pilot = is_pilot(day.date, records)
+    tag = ' <span class="pilot">pilot, news only</span>' if pilot else ""
+    start = series_start(records)
+    first = ' <span class="pilot">start of the series</span>' if day.date == start else ""
     return (
         f'<details id="day-{day.date}"{" open" if latest else ""}><summary>'
         f'<span class="date">{_long(day.date)}</span> <span class="mean">mean gap '
-        f"{mean_gap(day):.2f} points</span></summary>"
+        f"{mean_gap(day):.2f} points</span>{tag}{first}</summary>"
         f'<table class="figures"><thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table>'
-        f'{reasons}<p class="note">News: {_news(day.news_summary, sources)}</p></details>'
+        f'{reasons}<p class="note">News: {_news(day.news_summary, sources)}</p>'
+        f"{day_notes(records.get(day.date), pilot, REPOSITORY)}</details>"
     )
 
 
