@@ -6,12 +6,14 @@ from html import unescape
 
 import pytest
 from fake_providers import ROOT
+from test_day_record import record as day_record
 
 from dashboard.charts import scale_for
 from dashboard.page import SPEC, main
 from dashboard.sources import spec_sources
-from fetchers.news import FEEDS
+from fetchers.news import FEEDS, FailedFeed
 from jury.forecast import JuryReasons
+from mcp_server.day_record import records_beside, write_record
 from mcp_server.jury_notes import append_notes, notes_beside
 from mcp_server.ledger import COLUMNS, Snapshot, append_snapshot
 
@@ -501,3 +503,176 @@ def test_the_readme_title_names_the_election_and_links_the_dashboard():
 
     assert readme.startswith("# CrowdPulse: 2027 French Presidential Election\n")
     assert re.search(r"\[[^\]]*dashboard[^\]]*\]\(https://[^)]+\)", readme, re.IGNORECASE)
+
+
+# --- The poll and the series ---
+
+
+def with_records(ledger, *days, **changes):
+    for day in days:
+        write_record(
+            records_beside(ledger), day_record(datetime.date.fromisoformat(day), **changes)
+        )
+
+
+def test_before_any_day_record_the_page_says_that_the_series_has_not_started(ledger, page):
+    record_two_days(ledger)
+
+    text = page()
+
+    lede = words(text.split('<section id="top">')[1].split("</section>")[0])
+    assert "The series has not started." in lede
+    assert "a pilot, when the jurors read only the news" in lede
+    assert "the latest poll" in lede  # it says what the next run adds
+    rule = lede.split("The rule")[1]
+    assert "poll" not in rule, "the pilot days read only the news"
+    assert text.count("pilot, news only") == 2
+    assert "start of the series" not in text
+    assert 'id="poll"' not in text and 'href="#poll"' not in text
+
+
+def test_the_page_marks_the_first_day_of_the_series_and_the_pilot_before_it(ledger, page):
+    record_two_days(ledger)  # 2026-12-27, 2026-12-29
+    with_records(ledger, "2026-12-29")
+
+    text = page()
+
+    lede = words(text.split('<section id="top">')[1].split("</section>")[0])
+    assert "The series started on 29 December 2026" in lede
+    assert "Earlier days are a pilot with the news alone, and do not count." in lede
+    assert "the latest poll and the basic facts of the election" in lede.split("The rule")[1]
+    days = {
+        day: part.split("</summary>")[0]
+        for day, part in (
+            (m, text.split(f'<details id="day-{m}"')[1]) for m in ("2026-12-27", "2026-12-29")
+        )
+    }
+    assert "pilot, news only" in days["2026-12-27"]
+    assert "start of the series" not in days["2026-12-27"]
+    assert "start of the series" in days["2026-12-29"]
+    assert "pilot, news only" not in days["2026-12-29"]
+
+
+def test_the_mean_gap_leaves_out_the_pilot_once_the_series_has_started(ledger, page):
+    record_two_days(ledger)  # mean gaps 2.00 and 0.67 points
+    with_records(ledger, "2026-12-29")
+
+    note = words(section(page(), "gap"))
+
+    assert (
+        "Over the 1 day of the series, without the pilot, and all candidates, "
+        "the mean gap is 0.67 points" in note
+    )
+
+
+def test_the_poll_the_jurors_read_is_shown_with_pollster_sponsor_dates_and_notice(ledger, page):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29")
+
+    text = page()
+
+    poll = words(section(text, "poll"))
+    assert "On 29 December 2026 both jurors read this poll together with the news." in poll
+    assert "It is one poll, not an average, and it was 9 days old." in poll
+    assert (
+        "Toluna Harris Interactive for M6, RTL et L'Express, fieldwork 15-17 décembre 2026" in poll
+    )
+    assert "2 059 inscrits, dated 20 December 2026 (notice)" in poll
+    assert "Marine Le Pen 31%" in poll and "Jean-Luc Mélenchon 19%" in poll
+    assert (
+        "M. Le Pen 50% against D. Lisnard 50% (Toluna Harris Interactive, dated 20 December 2026"
+        in poll
+    )
+    assert "Source: Repère 2027, on data.gouv.fr, under the Licence Ouverte 2.0." in poll
+    assert "Candidacies checked on 25 December 2026." in poll
+    assert "margins of error" in poll and "Commission des sondages" in poll
+    assert "A poll is a snapshot, not a forecast." in poll
+    assert 'href="https://www.commission-des-sondages.fr/files/notices/2026/decembre/10442' in text
+    assert '<a href="#poll">The poll</a>' in text
+
+
+def test_a_day_names_its_poll_prompt_and_models_and_links_its_record(ledger, page):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29")
+
+    day = words(page().split('<details id="day-2026-12-29"')[1].split("</details>")[0])
+
+    assert "Poll: Toluna Harris Interactive for M6, RTL et L'Express, dated 20 December 2026" in day
+    assert "Prompt version 2. Models: claude claude-opus-5-6." in day
+    assert "The whole day record lists the 1 headline links and each juror’s full answer." in day
+
+
+def test_feeds_that_failed_are_listed_with_the_day(ledger, page):
+    record_two_days(ledger)
+    failed = [FailedFeed("melenchon2027", "HTTP Error 403: Forbidden")]
+    with_records(ledger, "2026-12-29", failed_feeds=failed)
+
+    day = words(page().split('<details id="day-2026-12-29"')[1].split("</details>")[0])
+
+    assert "Feeds that failed that day: melenchon2027: HTTP Error 403: Forbidden" in day
+
+
+def test_a_pilot_day_says_it_has_no_poll_and_no_record(ledger, page):
+    record_two_days(ledger)
+
+    day = words(page().split('<details id="day-2026-12-27"')[1].split("</details>")[0])
+
+    assert "Pilot day: the jurors read only the news, so no poll and no day record." in day
+
+
+def test_text_from_a_day_record_cannot_add_markup(ledger, page):
+    record_two_days(ledger)
+    base = day_record(datetime.date(2026, 12, 29))
+    poll = base.evidence.poll
+    loud = base.model_copy(
+        update={
+            "evidence": base.evidence.__class__(
+                **{
+                    **vars(base.evidence),
+                    "poll": poll.__class__(
+                        **{**vars(poll), "pollster": "<script>alert(1)</script>"}
+                    ),
+                }
+            )
+        }
+    )
+    write_record(records_beside(ledger), loud)
+
+    text = page()
+
+    assert "<script" not in text
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in text
+
+
+def test_a_damaged_day_record_builds_no_page(tmp_path, ledger):
+    record_two_days(ledger)
+    folder = records_beside(ledger)
+    folder.mkdir()
+    (folder / "2026-12-29.json").write_text("{}", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="not built.*2026-12-29.json"):
+        main(tmp_path / "site", ledger)
+
+    assert not (tmp_path / "site").exists()
+
+
+def test_a_series_with_no_pilot_before_it_does_not_mention_one(ledger, page):
+    record(ledger, "2026-12-29", **SAME)
+    with_records(ledger, "2026-12-29")
+
+    lede = words(page().split('<section id="top">')[1].split("</section>")[0])
+
+    assert "The series started on 29 December 2026" in lede
+    assert "pilot" not in lede
+
+
+def test_the_page_lists_only_what_the_jurors_really_read(ledger, page):
+    record(ledger, "2026-12-29", **SAME)
+    evidence = day_record(datetime.date(2026, 12, 29)).evidence
+    bare = evidence.__class__(**{**vars(evidence), "candidacies": (), "events": (), "duels": ()})
+    with_records(ledger, "2026-12-29", evidence=bare)
+
+    poll = words(section(page(), "poll"))
+
+    assert "The jurors read the poll; nothing else is added to the news." in poll
+    assert "Run-off polls" not in poll

@@ -13,6 +13,7 @@ import anthropic
 from jury import claude_code
 from jury.claude_code import TIMEOUT
 from jury.errors import JurorError, refused
+from jury.reply import Reply
 
 USER_AGENT = "ai-jury/1.0"
 
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 class Juror(Protocol):
     name: str  # as in the ledger column `ai_<name>`
 
-    def ask(self, prompt: str, schema: dict[str, object]) -> str:
+    def ask(self, prompt: str, schema: dict[str, object]) -> Reply:
         """Put the prompt to the model in a new conversation and return its answer as written.
 
         Raises `JurorError` if there is no complete answer.
@@ -37,23 +38,24 @@ class Claude:
     # The most that the SDK allows without streaming is about 21,000. It includes thinking.
     max_tokens = 20_000
 
-    def ask(self, prompt: str, schema: dict[str, object]) -> str:
+    def ask(self, prompt: str, schema: dict[str, object]) -> Reply:
         """Ask through the API if there is an API key, otherwise through a Claude subscription."""
         if os.environ.get("ANTHROPIC_API_KEY", "").strip():
             return self._ask_api(prompt, schema)
         if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip():
-            return claude_code.ask(
+            text = claude_code.ask(
                 prompt,
                 schema,
                 model=self.model,
                 effort=self.effort,
                 token=_key("CLAUDE_CODE_OAUTH_TOKEN"),
             )
+            return Reply(text, self.model)  # `claude_code.ask` refuses any other model
         raise JurorError(
             "ANTHROPIC_API_KEY is not set, and neither is CLAUDE_CODE_OAUTH_TOKEN", temporary=False
         )
 
-    def _ask_api(self, prompt: str, schema: dict[str, object]) -> str:
+    def _ask_api(self, prompt: str, schema: dict[str, object]) -> Reply:
         client = anthropic.Anthropic(
             api_key=_key("ANTHROPIC_API_KEY"),
             base_url=self.url,  # otherwise ANTHROPIC_BASE_URL could send the key elsewhere
@@ -77,7 +79,8 @@ class Claude:
                     temporary=message.stop_reason != "refusal",
                 )
             logger.info("%s answered with %s", self.name, message.model)
-            return "".join(block.text for block in message.content if block.type == "text")
+            text = "".join(block.text for block in message.content if block.type == "text")
+            return Reply(text, str(message.model))
         except anthropic.APIStatusError as error:
             raise refused(error.status_code, error.message) from error
         except anthropic.APIError as error:
@@ -91,7 +94,7 @@ class DeepSeek:
     model = "deepseek-flash"
     url = "https://api.deepseek.com/chat/completions"
 
-    def ask(self, prompt: str, schema: dict[str, object]) -> str:
+    def ask(self, prompt: str, schema: dict[str, object]) -> Reply:
         # DeepSeek cannot enforce a schema. The prompt describes the form instead.
         response = _post(
             self.url,
@@ -114,7 +117,11 @@ class DeepSeek:
                 response.get("model"),
                 response.get("system_fingerprint"),
             )
-            return choice["message"]["content"] or ""
+            return Reply(
+                choice["message"]["content"] or "",
+                str(response.get("model") or self.model),
+                str(response.get("system_fingerprint") or ""),
+            )
         except (KeyError, TypeError, ValueError) as error:
             raise JurorError(f"unexpected response shape: {error!r}") from error
 

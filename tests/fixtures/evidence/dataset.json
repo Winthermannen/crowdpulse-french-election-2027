@@ -1,0 +1,98 @@
+{
+ "license": "lov2",
+ "title": "Présidentielle 2027 : sondages, candidatures et projection départementale",
+ "last_update": "2026-12-25T18:50:49.350000+00:00",
+ "page": "https://www.data.gouv.fr/datasets/presidentielle-2027-sondages-candidatures-et-projection-departementale",
+ "resources": [
+  {
+   "id": "4c8e6689-01fd-4fcb-8caa-b664362f3840",
+   "title": "primaire-choisir-2027-resultats.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:50:03.547000+00:00"
+  },
+  {
+   "id": "5aa253c8-1f8e-4c0b-9edf-82198eeba59c",
+   "title": "positions-candidats-par-theme.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:49:26.891000+00:00"
+  },
+  {
+   "id": "2e4d22fc-a77f-43dc-88e2-7b05263ad2bb",
+   "title": "dictionnaire-des-donnees.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:49:59.555000+00:00"
+  },
+  {
+   "id": "02ff5003-6582-4b59-924f-971433037800",
+   "title": "calendrier-presidentielle-2027.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:49:41.765000+00:00"
+  },
+  {
+   "id": "2eb1cabf-5755-4729-a61f-e64889a9d5c3",
+   "title": "carte_t1.png",
+   "format": "png",
+   "last_modified": "2026-12-25T18:50:42.869000+00:00"
+  },
+  {
+   "id": "ce52c950-f567-4e9d-ae07-1bea12ab7821",
+   "title": "carte_t2.png",
+   "format": "png",
+   "last_modified": "2026-12-25T18:50:49.350000+00:00"
+  },
+  {
+   "id": "27902295-cda5-4164-b8dc-ced2b185e4bc",
+   "title": "candidatures-presidentielle-2027.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:50:29.656000+00:00"
+  },
+  {
+   "id": "4b7d764e-99e1-48d9-8068-d06fbd93d0ca",
+   "title": "sondages-presidentielle-2027.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:47:17.346000+00:00"
+  },
+  {
+   "id": "60056625-a211-4604-a35c-6c48d03bd3b2",
+   "title": "projection-departementale.geojson",
+   "format": "geojson",
+   "last_modified": "2026-12-25T18:50:36.166000+00:00"
+  },
+  {
+   "id": "1129bcae-412f-4482-ba22-05e6caeec030",
+   "title": "projection-departementale-2nd-tour.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:48:01.047000+00:00"
+  },
+  {
+   "id": "aa1e0abd-0f62-4b75-914e-de3e094a8582",
+   "title": "projection-departementale-1er-tour.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:47:45.491000+00:00"
+  },
+  {
+   "id": "98a1c725-3877-47ad-bf9d-4a514e2170bb",
+   "title": "evolution.png",
+   "format": "png",
+   "last_modified": "2026-12-25T18:49:12.194000+00:00"
+  },
+  {
+   "id": "eed6030f-1a9b-47ba-96f6-d6a0f2ff6aa4",
+   "title": "evolution-intentions-vote.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:48:08.881000+00:00"
+  },
+  {
+   "id": "d7dce364-c7e5-4564-9b4b-2bd4e163909b",
+   "title": "intentions-vote-vague-reference.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:48:15.693000+00:00"
+  },
+  {
+   "id": "9ae4ed70-3bf9-4ea3-a8cf-f2c5226f0de9",
+   "title": "duels-second-tour.csv",
+   "format": "csv",
+   "last_modified": "2026-12-25T18:48:22.955000+00:00"
+  }
+ ]
+}

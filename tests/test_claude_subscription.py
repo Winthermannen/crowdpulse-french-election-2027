@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from fake_claude import FakeClaudeCode, claude_code_fails, claude_code_says
-from fake_providers import CLAUDE, KEYS, ROOT, TRACKED, FakeProviders, answer, claude_says
+from fake_providers import CLAUDE, KEYS, ROOT, TRACKED, FakeProviders, answer, briefing, claude_says
 from test_jury import NEWS, SCHEMA
 
 from jury import claude_code
@@ -47,7 +47,7 @@ def waits():
 
 @pytest.fixture
 def run(waits):
-    return lambda news=NEWS: run_jury(TRACKED, news, sleep=waits.append).forecasts
+    return lambda news=NEWS: run_jury(TRACKED, briefing(news), sleep=waits.append).forecasts
 
 
 def option(argv, name):
@@ -78,7 +78,7 @@ def test_the_command_is_started_as_documented(run, subscription):
     assert json.loads(option(argv, "--json-schema")) == SCHEMA
     assert "--bare" not in argv  # bare mode ignores CLAUDE_CODE_OAUTH_TOKEN
     # The text goes in on stdin, where `ps` cannot show it.
-    assert call["stdin"] == build_prompt(TRACKED, NEWS)
+    assert call["stdin"] == build_prompt(TRACKED, briefing(NEWS))
     assert all("Présidentielle" not in argument for argument in argv)
 
 

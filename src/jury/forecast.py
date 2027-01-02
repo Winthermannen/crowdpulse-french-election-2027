@@ -6,6 +6,7 @@ from statistics import fmean
 from pydantic import BaseModel, ConfigDict
 
 from jury.answer import Probability
+from jury.reply import Reply
 
 
 class JuryForecast(BaseModel):
@@ -36,7 +37,11 @@ class JuryReasons:
 
 @dataclass(frozen=True)
 class Verdict:
-    """The jury's answer: one forecast and one pair of reasons per candidate, in the same order."""
+    """The jury's answer: one forecast and one pair of reasons per candidate, in the same order.
+
+    `replies` holds each juror's whole answer and the model that gave it, by the juror's name.
+    """
 
     forecasts: list[JuryForecast]
     reasons: list[JuryReasons]
+    replies: dict[str, Reply]

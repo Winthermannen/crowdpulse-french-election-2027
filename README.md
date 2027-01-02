@@ -5,21 +5,25 @@ CrowdPulse tests the Wisdom of the Crowd against an AI Jury on the 2027 French P
 Each day it will record, for every tracked candidate, the probability of winning according to:
 
 - **The crowd**: implied probability from Polymarket.
-- **The AI Jury**: Claude and DeepSeek, each forecasting independently from the latest news, without seeing the market odds or each other's answers.
+- **The AI Jury**: Claude and DeepSeek, each forecasting independently from the latest news, the latest opinion poll and the basic facts of the election (who is running, the calendar), without seeing the market odds or each other's answers.
 
-**[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: the crowd, Claude and DeepSeek in the same charts, the jurors' reasons for their odds, every recorded day and the news sources, rebuilt by the daily run.
+**[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: the crowd, Claude and DeepSeek in the same charts, the jurors' reasons for their odds, the poll they read, every recorded day and the news sources, rebuilt by the daily run.
+
+Each day also gets a record in [`data/days`](data/days): the links and dates of the headlines the jurors read, the poll used, the prompt version, the model versions and each juror's full answer.
 
 When the jury average and the crowd differ by 3 percentage points or more on any candidate, CrowdPulse sends one consolidated alert email.
 
 ## Hypothesis
 
-A jury of independent frontier models, given only the news, can forecast the election at least as accurately as a prediction market. The election result settles it: both sides are scored with a multi-class Brier Score, where lower is better.
+A jury of independent frontier models, given the news, the latest opinion poll and the basic facts of the election, can forecast the election at least as accurately as a prediction market. The jurors never see the market's odds. The election result settles it: both sides are scored with a multi-class Brier Score, where lower is better.
+
+**The series starts with the polls.** On the first recorded day, 2026-12-31, the jurors had only the news, and they gave candidates such as David Lisnard (third in the latest first-round poll, level with Marine Le Pen in a run-off poll) almost no chance. Public facts were missing, so the days recorded with the news alone (2026-12-31 to 2027-01-02) are a pilot and do not count. The series starts on the first day on which the jurors also read the latest poll and the basic facts of the election: the scoreboard below names that day once it has been recorded, and [SPEC.md](SPEC.md) explains the rule.
 
 ## Scoreboard
 
 <!-- scoreboard:start -->
 
-3 days recorded, from 2026-12-31 to 2027-01-02. There is no Brier Score before the election: it needs the result, so scoring happens afterwards. Until then a gap shows only that the jury and the crowd disagree, not who is right.
+The series has not started. 3 days recorded, from 2026-12-31 to 2027-01-02. It is a pilot, when the jurors read only the news. The series starts with the next daily run, which also gives them the latest poll and the basic facts of the election. There is no Brier Score before the election: it needs the result, so scoring happens afterwards. Until then a gap shows only that the jury and the crowd disagree, not who is right.
 
 ### Chance of winning, 2027-01-02
 
@@ -55,7 +59,7 @@ The mean gap is the average over all candidates, ignoring the sign. It is 8.36 p
 
 ## Status
 
-Step 5 of 6, automation: a GitHub Actions workflow does the daily run and updates the scoreboard above, once the secrets listed under [Automation](SPEC.md#automation) are set. Scoring, the last step, needs the election result. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
+Step 7, better evidence, is built: the jurors read the latest poll and the basic facts of the election with the news, and each day leaves a record. It has not yet run with the real jurors, so the series starts with the first scheduled run after it is merged. A GitHub Actions workflow does the daily run and updates the scoreboard above, once the secrets listed under [Automation](SPEC.md#automation) are set. Scoring (step 6) needs the election result. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
 ## Tests
 

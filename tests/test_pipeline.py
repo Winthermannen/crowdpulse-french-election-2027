@@ -21,6 +21,9 @@ from fake_providers import (
 
 from fetchers.news import FEEDS, fetch_headlines
 from fetchers.polymarket import EVENT_URL
+from fetchers.repere import DATASET_URL
+from fetchers.wikipedia_polls import PAGE_URL
+from jury.prompt import PROMPT_VERSION, template_hash
 from pipeline import main
 
 NOW = datetime(2026, 12, 26, 18, tzinfo=UTC)
@@ -203,7 +206,7 @@ def test_the_news_summary_counts_the_headlines_but_quotes_none(run, ledger, netw
     run()
 
     [summary] = {row["news_summary"] for row in rows(ledger)}
-    headlines = fetch_headlines(NOW)
+    headlines = fetch_headlines(NOW, candidates=TRACKED)
     assert summary.startswith(f"{len(headlines)} election headlines from ")
     assert "elabe" in summary
     texts = [text for h in headlines for text in (h.title, h.summary, h.link) if text]
@@ -285,9 +288,17 @@ def test_a_recorded_day_that_cannot_be_read_back_is_reported(run, ledger):
         run()
 
 
-@pytest.mark.parametrize("broken", ["odds", "odds network", "news", "ledger", "notes"])
+@pytest.mark.parametrize(
+    "broken", ["odds", "odds network", "news", "poll", "ledger", "notes", "day records"]
+)
 def test_the_jury_is_not_paid_for_a_day_that_cannot_be_recorded(run, ledger, network, broken):
-    if broken == "odds":
+    if broken == "poll":
+        network.answers[DATASET_URL] = failure(503)
+        network.answers[PAGE_URL] = failure(503)
+    elif broken == "day records":
+        ledger.with_name("days").mkdir()
+        (ledger.with_name("days") / "2026-12-20.json").write_text("{}", encoding="utf-8")
+    elif broken == "odds":
         network.answers[EVENT_URL] = b"{}"
     elif broken == "odds network":
         network.answers[EVENT_URL] = failure(503)
@@ -304,3 +315,130 @@ def test_the_jury_is_not_paid_for_a_day_that_cannot_be_recorded(run, ledger, net
 
     assert ledger.read_bytes() == before
     assert not [url for url in JURORS if network.sent_to(url)]
+
+
+# --- The day record ---
+
+
+def day_record(ledger, date="2026-12-26"):
+    return json.loads(ledger.with_name("days").joinpath(f"{date}.json").read_text("utf-8"))
+
+
+def test_a_run_records_what_the_jurors_saw_and_said(run, ledger, network):
+    network.answers[CLAUDE] = claude_says(answer("Claude's view.", le_pen=0.44, bardella=0.36))
+    network.answers[DEEPSEEK] = deepseek_says(answer("DeepSeek's view."))
+
+    run()
+
+    record = day_record(ledger)
+    assert record["date"] == "2026-12-26"
+    assert record["prompt"] == {"version": PROMPT_VERSION, "sha256": template_hash()}
+    poll = record["evidence"]["poll"]
+    assert (poll["pollster"], poll["published"]) == ("Toluna Harris Interactive", "2026-12-20")
+    assert record["evidence"]["source"].startswith("Repère 2027")
+    assert record["failed_feeds"] == []
+    claude, deepseek = record["jurors"]["claude"], record["jurors"]["deepseek"]
+    assert (claude["model"], claude["build"]) == ("claude-opus-5-6", "")
+    assert (deepseek["model"], deepseek["build"]) == ("deepseek-flash", "fp_1214")
+    assert claude["answer"] == answer("Claude's view.", le_pen=0.44, bardella=0.36)
+    assert deepseek["answer"] == answer("DeepSeek's view.")
+
+
+def test_the_record_holds_each_headline_link_and_date_and_no_title_or_summary(run, ledger, network):
+    run()
+
+    headlines = fetch_headlines(NOW, candidates=TRACKED)
+    record = day_record(ledger)
+    assert [(h["source"], h["link"]) for h in record["headlines"]] == [
+        (h.source, h.link) for h in headlines
+    ]
+    assert [h["published"] for h in record["headlines"]] == [
+        h.published.isoformat().replace("+00:00", "Z") for h in headlines
+    ]
+    assert all(set(h) == {"source", "link", "published"} for h in record["headlines"])
+    text = ledger.with_name("days").joinpath("2026-12-26.json").read_text("utf-8")
+    assert not [t for h in headlines for t in (h.title, h.summary) if t and t in text]
+
+
+def test_the_jurors_read_the_headlines_that_the_record_lists(run, ledger, network):
+    run()
+
+    prompt = network.sent_to(CLAUDE)[0]["messages"][0]["content"]
+    assert all(h["link"] in prompt for h in day_record(ledger)["headlines"])
+
+
+def test_a_feed_that_failed_is_in_the_record(run, ledger, network):
+    network.answers[FEEDS[3].url] = OSError("HTTP Error 403: Forbidden")
+
+    run()
+
+    assert day_record(ledger)["failed_feeds"] == [
+        {"feed": FEEDS[3].name, "error": "HTTP Error 403: Forbidden"}
+    ]
+
+
+def test_the_record_names_the_fallback_when_the_dataset_fails(run, ledger, network):
+    network.answers[DATASET_URL] = OSError("down")
+
+    run()
+
+    evidence = day_record(ledger)["evidence"]
+    assert evidence["source"].startswith("the list of polls on French Wikipedia")
+    assert evidence["poll"]["pollster"] == "Harris"
+    assert evidence["candidacies"] == evidence["events"] == []
+    prompt = network.sent_to(CLAUDE)[0]["messages"][0]["content"]
+    assert "Harris for M6, RTL et L'Express" in prompt
+    assert "Who is running" not in prompt
+
+
+def test_both_poll_sources_failing_records_nothing_and_asks_nobody(run, ledger, network):
+    network.answers[DATASET_URL] = failure(503)
+    network.answers[PAGE_URL] = failure(503)
+    before = ledger.read_bytes()
+
+    with pytest.raises(SystemExit, match="nothing is recorded for 2026-12-26.*no poll"):
+        run()
+
+    assert ledger.read_bytes() == before
+    assert not ledger.with_name("days").exists()
+    assert not [url for url in JURORS if network.sent_to(url)]
+
+
+def test_a_record_is_written_once_and_a_second_run_leaves_it_alone(run, ledger, network):
+    run()
+    before = (ledger.with_name("days") / "2026-12-26.json").read_bytes()
+
+    run(NOW + timedelta(hours=1))
+
+    assert (ledger.with_name("days") / "2026-12-26.json").read_bytes() == before
+    assert [p.name for p in ledger.with_name("days").iterdir()] == ["2026-12-26.json"]
+
+
+def test_a_record_that_cannot_be_written_loses_neither_the_day_nor_its_alert(
+    run, ledger, live_email, network
+):
+    ledger.with_name("days").write_text("a file where the folder should be", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="2026-12-26 is recorded, but its day record is not"):
+        run()
+
+    assert len(rows(ledger)) == len(TRACKED)
+    assert len(notes(ledger)) > 1, "the reasons are kept all the same"
+    assert len(network.sent_to(RESEND)) == 1
+
+
+def test_each_day_gets_a_record_of_its_own(run, ledger):
+    run()
+    run(NOW + timedelta(days=1))
+
+    assert sorted(p.name for p in ledger.with_name("days").iterdir()) == [
+        "2026-12-26.json",
+        "2026-12-27.json",
+    ]
+
+
+def test_the_record_cannot_hold_the_market_odds(run, ledger, network):
+    run()
+
+    text = (ledger.with_name("days") / "2026-12-26.json").read_text("utf-8")
+    assert not re.search("polymarket|crowd|79987", text, re.IGNORECASE)

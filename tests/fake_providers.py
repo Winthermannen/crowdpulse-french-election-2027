@@ -8,10 +8,16 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from datetime import UTC, date, datetime
 from email.message import Message
 from pathlib import Path
 
 import httpx2
+
+from fetchers.polls import fetch_evidence
+from fetchers.repere import DATASET_URL, ROWS_URL
+from fetchers.wikipedia_polls import PAGE_URL
+from jury.briefing import Briefing
 
 ROOT = Path(__file__).parent.parent
 TRACKED = json.loads((ROOT / "data/candidates.json").read_text(encoding="utf-8"))["candidates"]
@@ -21,6 +27,42 @@ KEYS = {
     "ANTHROPIC_API_KEY": "claude-key",
     "DEEPSEEK_API_KEY": "deepseek-key",
 }
+
+
+EVIDENCE_FILES = {
+    "intentions-vote-vague-reference.csv": "reference_wave.json",
+    "duels-second-tour.csv": "runoffs.json",
+    "candidatures-presidentielle-2027.csv": "candidacies.json",
+    "calendrier-presidentielle-2027.csv": "calendar.json",
+}
+
+
+def recorded_evidence():
+    """Every address that the poll and the facts are read from, with what the service answered.
+
+    The dataset's listing is trimmed to the files that are read. The rest are as recorded on
+    2026-12-31, from the real tabular API and the real Wikipedia page.
+    """
+    folder = ROOT / "tests/fixtures/evidence"
+    dataset = json.loads((folder / "dataset.json").read_text(encoding="utf-8"))
+    served = {DATASET_URL: dataset, PAGE_URL: (folder / "wikipedia.html").read_bytes()}
+    for resource in dataset["resources"]:
+        if resource["title"] in EVIDENCE_FILES:
+            page = json.loads((folder / EVIDENCE_FILES[resource["title"]]).read_text("utf-8"))
+            served[ROWS_URL.format(id=resource["id"])] = page
+    return served
+
+
+def briefing(headlines=(), today=date(2026, 12, 26)):
+    """What the jurors may read: the date, these headlines and the recorded poll and facts."""
+    served = recorded_evidence()
+
+    def get(url):
+        content = served[url]
+        return content if isinstance(content, bytes) else json.dumps(content).encode()
+
+    evidence = fetch_evidence(datetime(2026, 12, 26, 18, tzinfo=UTC), get)
+    return Briefing(today, list(headlines), evidence)
 
 
 def answer(reasons="Polls and party news point this way.", **changes):
@@ -106,7 +148,7 @@ class FakeProviders:
         self.answers = {
             CLAUDE: claude_says(answer()),
             DEEPSEEK: deepseek_says(answer()),
-        }
+        } | recorded_evidence()
         self.requests = []
         self.lock = threading.Lock()
 
