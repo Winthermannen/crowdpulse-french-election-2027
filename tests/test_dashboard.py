@@ -121,7 +121,7 @@ def test_the_page_opens_with_what_each_forecaster_says_about_the_crowds_favourit
 
     text = page()
 
-    assert "CrowdPulse Latest" in words(text)  # the day may be over by the time it is read
+    assert "CrowdPulse The favouritesLatest" in words(text)  # the day may be over by the time it is read
     lede = words(section(text, "top"))
     assert "Who will win the French presidency in 2027?" in lede
     assert (
@@ -676,3 +676,108 @@ def test_the_page_lists_only_what_the_jurors_really_read(ledger, page):
 
     assert "The jurors read the poll; nothing else is added to the news." in poll
     assert "Run-off polls" not in poll
+
+
+# --- The three favourites ---
+
+
+def record_favourites(ledger, day="2026-12-29"):
+    """Le Pen, Philippe and Other; Philippe leads the crowd, and is sixth in the recorded poll."""
+    record(
+        ledger,
+        day,
+        crowd_prob=(0.30, 0.50, 0.20),
+        ai_claude=(0.30, 0.49, 0.21),
+        ai_deepseek=(0.30, 0.49, 0.21),
+    )
+
+
+def test_the_page_opens_its_sections_with_the_three_favourites_of_the_crowd(ledger, page):
+    record_favourites(ledger)
+    with_records(ledger, "2026-12-29")
+
+    text = page()
+
+    assert text.index('<section id="top"') < text.index('<section id="favourites"')
+    assert text.index('<section id="favourites"') < text.index('<section id="today"')
+    assert '<a href="#favourites">The favourites</a>' in text
+    cards = words(section(text, "favourites"))
+    assert cards.index("1. Édouard Philippe 50.0% crowd") < cards.index("2. Marine Le Pen 30.0%")
+    assert "Other" not in cards, "only a named candidate can be a favourite"
+    assert cards.count("crowd") >= 2
+
+
+def test_a_favourite_is_explained_only_from_the_poll_the_facts_and_the_headlines(ledger, page):
+    record_favourites(ledger)
+    with_records(ledger, "2026-12-29")
+
+    cards = words(section(page(), "favourites"))
+
+    assert "Toluna Harris Interactive’s poll, dated 20 December 2026, has Marine Le Pen at 31%" in cards
+    assert "in place 1" in cards
+    assert "In a run-off poll dated 20 December 2026 (Toluna Harris Interactive), Marine Le Pen" in cards
+    assert "has 50% against D. Lisnard with 50%" in cards
+    assert "says Marine Le Pen has declared a candidacy for Rassemblement national" in cards
+    assert "The 1 headlines of the day are kept as links only" in cards
+    assert "cannot say what the news said" in cards
+
+
+def test_the_poll_pointing_the_same_way_still_leaves_the_reason_uncertain(ledger, page):
+    record_favourites(ledger)
+    with_records(ledger, "2026-12-29")
+
+    cards = words(section(page(), "favourites"))
+    le_pen = cards.split("2. Marine Le Pen")[1]
+
+    assert "The poll points the same way" in le_pen
+    assert "the full reason is uncertain" in le_pen
+
+
+def test_a_favourite_the_evidence_does_not_explain_is_said_to_be_uncertain(ledger, page):
+    record(
+        ledger,
+        "2026-12-29",
+        crowd_prob=(0.05, 0.60, 0.35),
+        ai_claude=(0.30, 0.49, 0.21),
+        ai_deepseek=(0.30, 0.49, 0.21),
+    )
+    with_records(ledger, "2026-12-29")
+
+    cards = words(section(page(), "favourites"))
+    philippe = cards.split("1. Édouard Philippe")[1].split("2.")[0]
+
+    assert "in place 5" in philippe
+    assert "The evidence held here does not explain this price. The reason is uncertain" in philippe
+
+
+def test_without_a_day_record_the_page_invents_no_reason(ledger, page):
+    record_favourites(ledger)
+
+    cards = words(section(page(), "favourites"))
+
+    assert "No poll or election facts are recorded for this day" in cards
+    assert "The reason is unknown" in cards
+    assert "<li>" not in section(page(), "favourites")
+
+
+def test_text_from_the_evidence_cannot_add_markup_to_a_favourite(ledger, page):
+    from dataclasses import replace
+
+    record_favourites(ledger)
+    base = day_record(datetime.date(2026, 12, 29))
+    evidence = replace(base.evidence, source="<script>alert(1)</script>")
+    write_record(records_beside(ledger), base.model_copy(update={"evidence": evidence}))
+
+    text = section(page(), "favourites")
+
+    assert "<script>" not in text and "&lt;script&gt;" in text
+
+
+def test_no_day_means_no_favourites(page):
+    assert 'id="favourites"' not in page()
+
+
+def test_only_the_dashboard_knows_the_favourites():
+    """The jurors' briefing, prompt and answers never read what the page says of the odds."""
+    for path in (ROOT / "src" / "jury").glob("*.py"):
+        assert "dashboard" not in path.read_text(encoding="utf-8"), path.name
