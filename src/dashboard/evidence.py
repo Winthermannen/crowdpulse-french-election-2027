@@ -45,7 +45,12 @@ def what_they_read(record: DayRecord | None, headlines: str) -> str:
     """The rule's sentence: what both jurors read that day."""
     if record is None:
         return headlines
-    return f"{headlines}, the latest poll and the basic facts of the election"
+    if record.attention is None:  # made under prompt version 2, which had one poll and no mood
+        return f"{headlines}, the latest poll and the basic facts of the election"
+    return (
+        f"{headlines}, the latest poll of each pollster, the basic facts of the election and "
+        "whose Wikipedia page people read far more than usual, a hint and never a count"
+    )
 
 
 def poll_section(records: dict[Date, DayRecord]) -> str:
@@ -62,7 +67,8 @@ def poll_section(records: dict[Date, DayRecord]) -> str:
     return (
         '<section id="poll"><h2>The poll the jurors read</h2>'
         f'<p class="intro">On {long_date(record.date)} both jurors read this poll together with '
-        f"the news. It is one poll, not an average, and {_age(poll, record.date)}.</p>"
+        f"the news. It is one poll, not an average, and {_age(poll, record.date)}."
+        f"{_panel(record)}</p>"
         f'<p class="poll-facts">{_who(poll)}</p>'
         f'<table class="figures"><thead><tr><th scope="col">Candidate</th>'
         f'<th scope="col">First round</th></tr></thead><tbody>{rows}</tbody></table>'
@@ -105,12 +111,28 @@ def _age(poll: Poll, seen: Date) -> str:
     return "it is dated that day" if days <= 0 else f"it was {days} days old"
 
 
+def _panel(record: DayRecord) -> str:
+    """From prompt version 3 the jurors also read each pollster's latest poll."""
+    if record.attention is None:
+        return ""
+    return (
+        " They also read the latest poll of each pollster, which this page does not list, "
+        "and weighed all of it in a fixed order."
+    )
+
+
 def _where(record: DayRecord) -> str:
     evidence = record.evidence
     checked = f" Candidacies checked on {long_date(evidence.checked)}." if evidence.checked else ""
+    rest = (
+        "; nothing else is added to the news."
+        if record.attention is None
+        else ", the latest poll of each pollster and whose Wikipedia page people read far "
+        "more than usual, with the news."
+    )
     return (
         f'Source: <a href="{escape(evidence.link)}">{escape(evidence.source)}</a>.{checked} '
-        f"The jurors read {_read(evidence)}; nothing else is added to the news."
+        f"The jurors read {_read(evidence)}{rest}"
     )
 
 

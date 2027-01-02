@@ -6,6 +6,8 @@ from datetime import UTC, date, datetime
 import pytest
 from fake_providers import answer, briefing
 
+from fetchers.attention import Attention, Flagged
+
 from mcp_server.day_record import (
     DayRecord,
     HeadlineLink,
@@ -109,3 +111,33 @@ def test_a_headline_has_no_field_for_a_title_or_a_summary():
     assert set(HeadlineLink.model_fields) == {"source", "link", "published"}
     with pytest.raises(ValueError):
         HeadlineLink(source="x", link="y", published=datetime.now(UTC), title="No")
+
+
+def test_attention_is_written_without_any_count_and_read_back(tmp_path):
+    written = record(attention=Attention((Flagged("Bruno Retailleau", 20.0),), ("Gabriel Attal",)))
+
+    write_record(tmp_path, written)
+
+    assert json.loads((tmp_path / "2026-12-26.json").read_text("utf-8"))["attention"] == {
+        "flagged": [{"name": "Bruno Retailleau", "times": 20.0}],
+        "unread": ["Gabriel Attal"],
+    }
+    assert read_records(tmp_path) == {date(2026, 12, 26): written}
+
+
+def test_a_record_of_a_day_before_attention_was_read_has_none_which_is_not_nobody(tmp_path):
+    write_record(tmp_path, record())
+
+    [read] = read_records(tmp_path).values()
+
+    assert read.attention is None
+    assert json.loads((tmp_path / "2026-12-26.json").read_text("utf-8"))["attention"] is None
+
+
+def test_the_panel_is_kept_with_the_evidence(tmp_path):
+    written = record()
+    assert written.evidence.panel, "the recorded evidence has a panel"
+
+    write_record(tmp_path, written)
+
+    assert read_records(tmp_path)[date(2026, 12, 26)].evidence.panel == written.evidence.panel

@@ -8,12 +8,14 @@ import json
 import threading
 import urllib.error
 import urllib.request
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from urllib.parse import unquote
 from email.message import Message
 from pathlib import Path
 
 import httpx2
 
+from fetchers.attention import Attention
 from fetchers.polls import fetch_evidence
 from fetchers.repere import DATASET_URL, ROWS_URL
 from fetchers.wikipedia_polls import PAGE_URL
@@ -34,6 +36,7 @@ EVIDENCE_FILES = {
     "duels-second-tour.csv": "runoffs.json",
     "candidatures-presidentielle-2027.csv": "candidacies.json",
     "calendrier-presidentielle-2027.csv": "calendar.json",
+    "sondages-presidentielle-2027.csv": "polls.json",
 }
 
 
@@ -53,8 +56,24 @@ def recorded_evidence():
     return served
 
 
-def briefing(headlines=(), today=date(2026, 12, 26)):
-    """What the jurors may read: the date, these headlines and the recorded poll and facts."""
+PAGEVIEWS = "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/fr.wikipedia/"
+
+
+def daily_views(url, per_day=100):
+    """What Wikimedia answers for the days in the address: the same views every day."""
+    start, end = (datetime.strptime(part, "%Y%m%d").date() for part in url.split("/")[-2:])
+    days = (end - start).days + 1
+    return {
+        "items": [
+            {"timestamp": f"{start + timedelta(days=n):%Y%m%d}00", "views": per_day}
+            for n in range(days)
+        ]
+    }
+
+
+def briefing(headlines=(), today=date(2026, 12, 26), attention=Attention()):
+    """What the jurors may read: the date, these headlines, the recorded poll and facts, and who
+    is looked up (nobody unless told)."""
     served = recorded_evidence()
 
     def get(url):
@@ -62,7 +81,7 @@ def briefing(headlines=(), today=date(2026, 12, 26)):
         return content if isinstance(content, bytes) else json.dumps(content).encode()
 
     evidence = fetch_evidence(datetime(2026, 12, 26, 18, tzinfo=UTC), get)
-    return Briefing(today, list(headlines), evidence)
+    return Briefing(today, list(headlines), evidence, attention)
 
 
 def answer(reasons="Polls and party news point this way.", **changes):
@@ -149,6 +168,11 @@ class FakeProviders:
             CLAUDE: claude_says(answer()),
             DEEPSEEK: deepseek_says(answer()),
         } | recorded_evidence()
+        # Page views, for an address that is not in `answers`: by article, and for anyone else
+        # `all_pageviews`, a usual week. A value is what the service answers, or a function of the
+        # address, or an exception to raise.
+        self.pageviews = {}
+        self.all_pageviews = daily_views
         self.requests = []
         self.lock = threading.Lock()
 
@@ -170,13 +194,20 @@ class FakeProviders:
     def _reply(self, url, headers, body):
         with self.lock:
             self.requests.append((url, {k.lower(): v for k, v in headers.items()}, body))
-            reply = self.answers[url]
+            reply = self._answer(url)
             if isinstance(reply, list):
                 reply = reply.pop(0) if len(reply) > 1 else reply[0]
         if isinstance(reply, Exception):
             raise reply
         status, content = reply if isinstance(reply, tuple) else (200, reply)
         return status, content if isinstance(content, bytes) else json.dumps(content).encode()
+
+    def _answer(self, url):
+        if url not in self.answers and url.startswith(PAGEVIEWS):
+            article = unquote(url.removeprefix(PAGEVIEWS).split("/")[-4])
+            served = self.pageviews.get(article, self.all_pageviews)
+            return served(url) if callable(served) else served
+        return self.answers[url]
 
     def urlopen(self, request, timeout):
         status, body = self._reply(request.full_url, dict(request.header_items()), request.data)

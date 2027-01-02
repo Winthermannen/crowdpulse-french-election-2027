@@ -6,7 +6,7 @@ import urllib.request
 USER_AGENT = "python-rss-reader/1.0"
 
 
-def get_bytes(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def get_bytes(url: str, user_agent: str = USER_AGENT) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent})
     with urllib.request.urlopen(request, timeout=30) as response:
         return response.read()

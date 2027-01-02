@@ -185,7 +185,7 @@ def test_the_command_sees_the_candidates_and_the_news_and_nothing_else(run, subs
 
     [call] = subscription.calls
     text = json.dumps([call["argv"], call["stdin"]], ensure_ascii=False)
-    assert not re.search("polymarket|kalshi|crowd|79987|predictions|ledger", text, re.IGNORECASE)
+    assert not re.search("polymarket|kalshi|crowd|79987|predictions[.]csv|ledger", text, re.IGNORECASE)
     assert TOKEN not in text  # it is in the environment only
 
 

@@ -18,8 +18,9 @@ from fetchers.http import get_bytes
 
 MAX_AGE = timedelta(days=14)
 CLOCK_SKEW = timedelta(hours=1)
-MAX_HEADLINES = 60
+MAX_HEADLINES = 40
 MAX_PER_SOURCE = 3
+MAX_PER_CAMPAIGN = 1  # a party or a campaign writes about its own candidate
 MAX_SUMMARY = 300
 PARALLEL_READS = 16
 HIDDEN = {"Cf", "Mn", "Me"}  # Unicode categories: format characters and combining marks
@@ -58,6 +59,11 @@ class Feed:
     name: str
     url: str
     abroad: bool = False  # covers every country's elections, so items must also mention France
+    campaign: bool = False  # a party or a campaign, which gives the fewest places
+
+    @property
+    def limit(self) -> int:
+        return MAX_PER_CAMPAIGN if self.campaign else MAX_PER_SOURCE
 
 
 class NewsError(Exception):
@@ -102,17 +108,17 @@ FEEDS = (
     Feed("senat", "https://www.senat.fr/rss/presse.xml"),
     Feed("assemblee", "https://www.assemblee-nationale.fr/dyn/rss/communiques-de-presse.xml"),
     # Parties and campaigns
-    Feed("lo", "https://lutte-ouvriere.org/xml/rss/actualite.xml"),
-    Feed("npa", "https://npa-lanticapitaliste.org/rss.xml"),
-    Feed("melenchon2027", "https://melenchon2027.fr/feed/"),
-    Feed("pcf", "https://www.pcf.fr/rss.xml"),
-    Feed("ps", "https://parti-socialiste.fr/feed/"),
-    Feed("placepublique", "https://www.place-publique.eu/rss.xml"),
-    Feed("modem", "https://www.mouvementdemocrate.fr/rss.xml"),
-    Feed("lr", "https://republicains.fr/feed/"),
-    Feed("debout", "https://www.debout-la-france.fr/feed/"),
-    Feed("patriotes", "https://les-patriotes.fr/feed/"),
-    Feed("upr", "https://www.upr.fr/feed/"),
+    Feed("lo", "https://lutte-ouvriere.org/xml/rss/actualite.xml", campaign=True),
+    Feed("npa", "https://npa-lanticapitaliste.org/rss.xml", campaign=True),
+    Feed("melenchon2027", "https://melenchon2027.fr/feed/", campaign=True),
+    Feed("pcf", "https://www.pcf.fr/rss.xml", campaign=True),
+    Feed("ps", "https://parti-socialiste.fr/feed/", campaign=True),
+    Feed("placepublique", "https://www.place-publique.eu/rss.xml", campaign=True),
+    Feed("modem", "https://www.mouvementdemocrate.fr/rss.xml", campaign=True),
+    Feed("lr", "https://republicains.fr/feed/", campaign=True),
+    Feed("debout", "https://www.debout-la-france.fr/feed/", campaign=True),
+    Feed("patriotes", "https://les-patriotes.fr/feed/", campaign=True),
+    Feed("upr", "https://www.upr.fr/feed/", campaign=True),
     # Polling institutes and research
     Feed("elabe", "https://elabe.fr/feed/"),
     Feed("cluster17", "https://cluster17.com/feed/"),
@@ -175,9 +181,10 @@ def read_news(
 
     An item counts if it is about the election or names one of the `candidates`. Items that
     mention betting odds, prediction markets or a juror's model are left out, so the result is
-    safe to show to jurors. No source gives more than `MAX_PER_SOURCE`, items that name a
-    candidate take a source's slots first, and when there are too many headlines the busiest
-    sources lose theirs first. A broken feed is logged, skipped and returned in `failed`;
+    safe to show to jurors. No source gives more than `MAX_PER_SOURCE`, and a party or a campaign
+    no more than `MAX_PER_CAMPAIGN`. Items that name a candidate take a source's slots first, and
+    when there are too many headlines the busiest sources lose theirs first. A broken feed is
+    logged, skipped and returned in `failed`;
     `NewsError` means that no feed gave anything usable.
     """
     names = _names_pattern(candidates)
@@ -186,12 +193,12 @@ def read_news(
 
     seen: set[str] = set()
     ranked: list[tuple[int, bool, Headline]] = []
-    for headlines, _ in by_feed:
+    for feed, (headlines, _) in zip(FEEDS, by_feed, strict=True):
         kept = 0
         for headline in sorted(
             headlines, key=lambda h: (not _names(h, names), -h.published.timestamp())
         ):
-            if kept < MAX_PER_SOURCE and headline.title.casefold() not in seen:
+            if kept < feed.limit and headline.title.casefold() not in seen:
                 seen.add(headline.title.casefold())
                 ranked.append((kept, not _names(headline, names), headline))
                 kept += 1
