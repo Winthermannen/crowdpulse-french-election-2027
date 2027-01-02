@@ -25,7 +25,7 @@ def series_note(records: dict[Date, DayRecord], earlier: int) -> str:
     start = series_start(records)
     if start is None:
         return (
-            '<p class="series">The series has not started. The day recorded so far is a pilot, '
+            '<p class="series">The series has not started. The days recorded so far are a pilot, '
             "when the jurors read only the news. The series starts with the next daily run, "
             "which also gives them the latest poll and the basic facts of the election.</p>"
         )

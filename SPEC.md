@@ -13,11 +13,11 @@ Prediction markets aggregate many people's beliefs into one price. Frontier AI m
 
 ## The series
 
-The first recorded day, 2026-12-31, is a **pilot**: the jurors read only the news. On 2026-12-31 the project owner chose to let them see public facts too (option A of the project feedback), because the pilot showed what the news alone leaves out. In the pilot David Lisnard polled third in the first round and tied Marine Le Pen in a run-off poll, and the crowd gave him 29%, but Claude gave him 0.5% and DeepSeek 2%. In a test with today's date and a short table of polls added to the prompt, Claude's answers moved to 31 to 32%. That test was one day, one juror and three answers per version, so it shows that facts were missing, not that polls make a jury more accurate.
+The days recorded before the new prompt, 2026-12-31 to 2027-01-02, are a **pilot**: the jurors read only the news. On 2026-12-31 the project owner chose to let them see public facts too (option A of the project feedback), because the pilot showed what the news alone leaves out. In the pilot David Lisnard polled third in the first round and tied Marine Le Pen in a run-off poll, and the crowd gave him 29%, but Claude gave him 0.5% and DeepSeek 2%. In a test with today's date and a short table of polls added to the prompt, Claude's answers moved to 31 to 32%. That test was one day, one juror and three answers per version, so it shows that facts were missing, not that polls make a jury more accurate.
 
 **The series starts on the first day on which the jurors read the poll and the facts**: the date of the first file in `data/days/` (see [Day records](#day-records)). Until a day record exists the series has not started, and the README and the dashboard say so.
 
-- The pilot day stays in the ledger, which is append-only, but it is **not part of the series**: it is not scored (see [Scoring](#scoring)), the README's scoreboard tables and mean gap leave it out once the series has started, and the dashboard marks it as a pilot and marks the series' first day.
+- The pilot days stay in the ledger, which is append-only, but they are **not part of the series**: they are not scored (see [Scoring](#scoring)), the README's scoreboard tables and mean gap leave them out once the series has started, and the dashboard marks them as a pilot and marks the series' first day.
 - A later change to the prompt does not restart the series by itself. Each day record names the [prompt version](#the-prompt) that the day used, so a comparison can be split where it changes.
 - The README's claim that the jurors read "only the news" is therefore no longer made: it says that they read the news, the poll and the basic facts.
 
@@ -540,7 +540,7 @@ date,candidate,claude,deepseek
 
 ## Scoring
 
-With `actual_outcome` filled, each snapshot date **of the [series](#the-series)** gives every forecaster (crowd, each juror, `ai_avg`) a multi-class Brier Score. The pilot day is left out: the jurors had less to read than the crowd.
+With `actual_outcome` filled, each snapshot date **of the [series](#the-series)** gives every forecaster (crowd, each juror, `ai_avg`) a multi-class Brier Score. The pilot days are left out: the jurors had less to read than the crowd.
 
 ```
 BS = sum over candidates of (probability - actual_outcome)^2
