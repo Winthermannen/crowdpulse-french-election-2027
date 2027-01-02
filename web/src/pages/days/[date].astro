@@ -1,0 +1,24 @@
+---
+import { DayPage } from "@/components/pages/day-page";
+import Site from "@/layouts/Site.astro";
+import { date } from "@/lib/format";
+import { site, type Day } from "@/lib/site";
+
+export function getStaticPaths() {
+  return site.days.map((day) => ({ params: { date: day.date }, props: { day } }));
+}
+
+interface Props {
+  day: Day;
+}
+
+const { day } = Astro.props;
+---
+
+<Site
+  title={date(day.date)}
+  description={`What the crowd, Claude and DeepSeek gave each candidate on ${date(day.date)}.`}
+  tab="Scoreboard"
+>
+  <DayPage day={day} />
+</Site>

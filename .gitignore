@@ -20,4 +20,9 @@ dist/
 .mypy_cache/
 .coverage
 htmlcov/
-site/
+/site/
+
+# The website: its packages, its data file and Astro's working folder. site/ is the built site
+web/node_modules/
+web/data/
+web/.astro/

@@ -1,0 +1,11 @@
+---
+import { Onward, Opening } from "@/components/layout-parts";
+import Site from "@/layouts/Site.astro";
+import { to } from "@/lib/site";
+---
+
+<Site title="Page not found" description="There is no page at this address." tone="blue">
+  <Opening title="There is no page here" tone="blue">
+    <Onward href={to("/")} className="mt-10">See the latest odds</Onward>
+  </Opening>
+</Site>

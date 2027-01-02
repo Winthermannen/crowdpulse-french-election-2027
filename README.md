@@ -7,7 +7,7 @@ Each day it will record, for every tracked candidate, the probability of winning
 - **The crowd**: implied probability from Polymarket.
 - **The AI Jury**: Claude and DeepSeek, each forecasting independently from the latest news, the latest poll of each pollster, the basic facts of the election (who is running, the calendar) and whose Wikipedia page people read far more than usual, without seeing the market odds or each other's answers.
 
-**[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: the crowd, Claude and DeepSeek in the same charts, the jurors' reasons for their odds, the poll they read, every recorded day and the news sources, rebuilt by the daily run.
+**[Dashboard](https://winthermannen.github.io/crowdpulse-french-election-2027/)**: the crowd against the AI jury for the five leaders on Polymarket, a page for each candidate with the jurors' reasons, the poll they read, every recorded day and the news sources, rebuilt by the daily run.
 
 Each day also gets a record in [`data/days`](data/days): the links and dates of the headlines the jurors read, the polls used, who was looked up on Wikipedia, the prompt version, the model versions and each juror's full answer.
 
@@ -61,13 +61,34 @@ The mean gap is the average over all candidates, ignoring the sign. It is 8.36 p
 
 Step 7, better evidence, is built: the jurors read the latest poll and the basic facts of the election with the news, and each day leaves a record. Step 8, weighted evidence, is built too (prompt version 3): the jurors read the latest poll of each pollster, weigh their evidence in a fixed order, and are told whose Wikipedia page people read far more than usual. Neither has yet run with the real jurors, and the switch test that compares the old and the new prompt still needs one run, so the series starts with the first scheduled run after they are merged. A GitHub Actions workflow does the daily run and updates the scoreboard above, once the secrets listed under [Automation](SPEC.md#automation) are set. Scoring (step 6) needs the election result. See [SPEC.md](SPEC.md) for the rules, architecture, data schema and roadmap.
 
+## The website
+
+The dashboard is a static site: plain HTML and CSS, without a server. It is built in two steps. `python -m dashboard` reads the recorded data and writes it to `web/data/site.json`, with every number worked out. [Astro](https://astro.build) then makes the pages in `site/` from that file, with [shadcn/ui](https://ui.shadcn.com) components and Tailwind CSS. Neither output is committed: the daily workflow builds and publishes them.
+
+Requires Python as for the tests below, and Node 24 or later.
+
+```
+pip install -e .
+python -m dashboard          # writes web/data/site.json
+cd web
+npm ci
+npm run dev                  # the site, at the address it prints, rebuilt as you edit
+npm run build                # writes ../site
+npm run preview              # serves what was built
+```
+
+`DASHBOARD_URL` is the address the site will be served at, such as `https://winthermannen.github.io/crowdpulse-french-election-2027/`. The workflow sets it, because every link within the site starts with its path. Without it the site fits a server at the root, such as the preview.
+
+To add a component: `npx shadcn@latest add <name>` in `web/`. SPEC.md, [Dashboard](SPEC.md#dashboard), says what each page shows.
+
 ## Tests
 
-Requires Python 3.11 or later and pip 25.1 or later.
+Requires Python 3.11 or later and pip 25.1 or later. The tests of the built website also need Node and `npm ci` in `web/`, and are skipped without them.
 
 ```
 pip install -e . --group dev
 pytest          # offline: no network, no keys
+npm test --prefix web  # optional: checks the website's types and its helpers
 pytest -m live  # optional: calls the real Polymarket and news endpoints
 pytest -m paid  # optional: asks the real jurors; needs their API keys (.env.example) and costs money
 ```
