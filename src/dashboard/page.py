@@ -29,6 +29,7 @@ from dashboard.charts import (
     whole,
 )
 from dashboard.evidence import day_notes, is_pilot, poll_section, series_note, what_they_read
+from dashboard.favourites import section as favourites_section
 from dashboard.sources import Source, known_sources, read_summary
 from fetchers.news import FEEDS
 from jury.forecast import JuryReasons
@@ -92,6 +93,7 @@ def render(
     sections = [_top(days, records)]
     if days:
         sections += [
+            favourites_section(days, records),
             _today(days),
             _why(days, notes),
             _trend(days),
@@ -99,7 +101,7 @@ def render(
             _record(days, notes, sources, records),
         ]
         if records:
-            sections.insert(2, poll_section(records))
+            sections.insert(3, poll_section(records))
     body = [
         MARKS,
         _masthead(bool(days), bool(records)),
@@ -130,6 +132,7 @@ def _masthead(recorded: bool, poll: bool) -> str:
     links = "".join(
         f'<a href="#{name}">{label}</a>'
         for name, label in (
+            ("favourites", "The favourites"),
             ("today", "Latest"),
             *((("poll", "The poll"),) if poll else ()),
             ("why", "The jury’s reasons"),

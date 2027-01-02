@@ -115,14 +115,16 @@ h1 { font-size: 1.125rem; font-weight: 600; line-height: 1.4; color: var(--muted
 
 /* --- The jury's reasons --- */
 
-.argument {
+.argument, .favourite {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1fr);
   gap: 40px;
   padding-block: 24px;
   border-top: 1px solid var(--rule);
 }
-.argument h3 { font-size: 1.25rem; font-weight: 400; line-height: 1.25; }
+.favourite { grid-template-columns: 210px minmax(0, 1fr); }
+.favourite ul { margin: 8px 0 0; padding-left: 1.2em; font-size: 0.9375rem; }
+.argument h3, .favourite h3 { font-size: 1.25rem; font-weight: 400; line-height: 1.25; }
 .odds { margin-top: 8px; font-size: 0.9375rem; }
 .odds strong { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
 .aside, .change { font-size: 0.875rem; color: var(--muted); }
@@ -207,10 +209,10 @@ section:target { background: none; }
 
 /* Narrower than the design: nothing may break, but this is no phone layout. */
 @media (max-width: 1000px) {
-  #top, .argument { grid-template-columns: minmax(0, 1fr); }
+  #top, .argument, .favourite { grid-template-columns: minmax(0, 1fr); }
   .panels { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
   .standings .plot { min-width: 320px; }
-  .argument { gap: 20px; }
+  .argument, .favourite { gap: 20px; }
   .span-2, .span-3 { grid-column: auto; }
   .answer { font-size: 2.25rem; }
   .standings, .gaps, .figures, .sources { display: block; overflow-x: auto; }
