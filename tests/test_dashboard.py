@@ -11,6 +11,7 @@ from test_day_record import record as day_record
 from dashboard.charts import scale_for
 from dashboard.page import SPEC, main
 from dashboard.sources import spec_sources
+from fetchers.attention import Attention
 from fetchers.news import FEEDS, FailedFeed
 from jury.forecast import JuryReasons
 from mcp_server.day_record import records_beside, write_record
@@ -529,6 +530,18 @@ def test_before_any_day_record_the_page_says_that_the_series_has_not_started(led
     assert text.count("pilot, news only") == 2
     assert "start of the series" not in text
     assert 'id="poll"' not in text and 'href="#poll"' not in text
+
+
+def test_the_rule_names_what_the_jurors_of_prompt_version_3_read(ledger, page):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29", attention=Attention())
+
+    rule = words(page().split('<section id="top">')[1].split("</section>")[0]).split("The rule")[1]
+
+    assert "the latest poll of each pollster" in rule
+    assert "the basic facts of the election" in rule
+    assert "whose Wikipedia page people read far more than usual" in rule
+    assert "the latest poll and the basic facts" not in rule
 
 
 def test_the_page_marks_the_first_day_of_the_series_and_the_pilot_before_it(ledger, page):

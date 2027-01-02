@@ -15,15 +15,18 @@ from fake_providers import (
     FakeProviders,
     answer,
     claude_says,
+    daily_views,
     deepseek_says,
     failure,
 )
 
+from fetchers.attention import PACE
 from fetchers.news import FEEDS, fetch_headlines
 from fetchers.polymarket import EVENT_URL
 from fetchers.repere import DATASET_URL
 from fetchers.wikipedia_polls import PAGE_URL
 from jury.prompt import PROMPT_VERSION, template_hash
+from mcp_server.day_record import read_records
 from pipeline import main
 
 NOW = datetime(2026, 12, 26, 18, tzinfo=UTC)
@@ -175,7 +178,8 @@ def test_no_earlier_day_or_reason_reaches_a_juror(run, network):
         _, second = network.sent_to(url)
         text = json.dumps(second, ensure_ascii=False)
         assert "verdict on appeal" not in text
-        assert not re.search("0[.][35]|previous|yesterday|jury", text)
+        # A probability has no percent sign: "Arthaud 0.5%" is a poll score.
+        assert not re.search(r"(?<![\d.])0[.][35](?![\d%])|previous|yesterday|jury", text)
 
 
 def test_the_jurors_are_asked_the_same_whatever_the_market_says(run, network, tmp_path):
@@ -442,3 +446,73 @@ def test_the_record_cannot_hold_the_market_odds(run, ledger, network):
 
     text = (ledger.with_name("days") / "2026-12-26.json").read_text("utf-8")
     assert not re.search("polymarket|crowd|79987", text, re.IGNORECASE)
+
+
+# --- Public attention ---
+
+
+def spike(times):
+    """What Wikimedia answers for a page read `times` as much in the last 7 days as usual."""
+
+    def views(url):
+        served = daily_views(url)
+        for item in served["items"][-7:]:
+            item["views"] = round(item["views"] * times)
+        return served
+
+    return views
+
+
+def test_a_spike_is_read_recorded_and_shown_to_the_jurors_without_a_count(run, ledger, network):
+    network.pageviews["Bruno_Retailleau"] = spike(20)
+
+    run()
+
+    attention = day_record(ledger)["attention"]
+    assert attention == {"flagged": [{"name": "Bruno Retailleau", "times": 20.0}], "unread": []}
+    for url in JURORS:
+        prompt = network.sent_to(url)[0]["messages"][0]["content"]
+        assert "- Bruno Retailleau: 20 times a usual week" in prompt
+        assert "2000" not in prompt and "14000" not in prompt  # no view counts
+
+
+def test_a_usual_week_records_nobody_and_says_so_to_the_jurors(run, ledger, network):
+    run()
+
+    assert day_record(ledger)["attention"] == {"flagged": [], "unread": []}
+    prompt = network.sent_to(CLAUDE)[0]["messages"][0]["content"]
+    assert prompt.count("- Nobody this week") == 1
+
+
+def test_when_wikimedia_is_down_the_day_goes_on_and_the_record_and_the_jurors_say_so(
+    run, ledger, network
+):
+    network.all_pageviews = OSError("HTTP Error 429: Too Many Requests")
+
+    run()
+
+    named = [name for name in TRACKED if name != "Other"]
+    assert day_record(ledger)["attention"] == {"flagged": [], "unread": named}
+    assert len(rows(ledger)) == len(TRACKED), "the day is recorded"
+    prompt = network.sent_to(CLAUDE)[0]["messages"][0]["content"]
+    assert "Could not be read today" in prompt and "Nobody this week" not in prompt
+
+
+def test_the_pages_are_read_one_at_a_time_and_spaced_out(ledger):
+    waits = []
+
+    main(ledger, clock=lambda: NOW, sleep=waits.append)
+
+    # 11 candidates, one of them "Other": 10 requests, and 9 waits between them.
+    assert waits.count(PACE) == len(TRACKED) - 2
+
+
+def test_a_day_record_made_before_attention_was_read_is_still_readable(ledger, run):
+    run()
+    path = ledger.with_name("days") / "2026-12-26.json"
+    old = json.loads(path.read_text("utf-8"))
+    del old["attention"], old["evidence"]["panel"]
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    [record] = read_records(ledger.with_name("days")).values()
+    assert record.attention is None and record.evidence.panel == ()

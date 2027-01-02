@@ -45,7 +45,12 @@ def what_they_read(record: DayRecord | None, headlines: str) -> str:
     """The rule's sentence: what both jurors read that day."""
     if record is None:
         return headlines
-    return f"{headlines}, the latest poll and the basic facts of the election"
+    if record.attention is None:  # made under prompt version 2, which had one poll and no mood
+        return f"{headlines}, the latest poll and the basic facts of the election"
+    return (
+        f"{headlines}, the latest poll of each pollster, the basic facts of the election and "
+        "whose Wikipedia page people read far more than usual, a hint and never a count"
+    )
 
 
 def poll_section(records: dict[Date, DayRecord]) -> str:

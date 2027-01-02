@@ -44,6 +44,26 @@ class Duel:
 
 
 @dataclass(frozen=True)
+class Matchup:
+    """The two shares of one run-off, in the order that the pollster gave them."""
+
+    a: Score
+    b: Score
+
+
+@dataclass(frozen=True)
+class PanelPoll:
+    """One pollster's latest poll, as far as its free-text summary could be read."""
+
+    pollster: str
+    sponsor: str  # empty if the source does not say
+    published: date
+    scores: tuple[Score, ...]  # the first hypothesis, highest first
+    duels: tuple[Matchup, ...]  # empty if the poll has none
+    link: str  # the pollster's own notice if the source gives it
+
+
+@dataclass(frozen=True)
 class Candidacy:
     name: str
     party: str
@@ -70,6 +90,17 @@ class Evidence:
     candidacies: tuple[Candidacy, ...]  # empty if the source has none
     events: tuple[CalendarEvent, ...]  # empty if the source has none
     checked: date | None  # when the source's maintainers last checked the candidacies
+    # The latest poll of each pollster. Empty if the source has none, and in records made before
+    # prompt version 3, which is why it has a default.
+    panel: tuple[PanelPoll, ...] = ()
+
+
+def panel_texts(poll: PanelPoll) -> list[str]:
+    """Every piece of wording in a panel poll, one string each."""
+    pieces = [poll.pollster, poll.sponsor, *(score.name for score in poll.scores)]
+    for duel in poll.duels:
+        pieces += [duel.a.name, duel.b.name]
+    return [piece for piece in pieces if piece]
 
 
 def texts(evidence: Evidence) -> list[str]:
@@ -83,11 +114,14 @@ def texts(evidence: Evidence) -> list[str]:
         pieces += [candidacy.name, candidacy.party]
     for event in evidence.events:
         pieces += [event.date, event.title, event.description]
+    for panel_poll in evidence.panel:
+        pieces += panel_texts(panel_poll)
     return [piece for piece in pieces if piece]
 
 
 def links(evidence: Evidence) -> list[str]:
-    return [link for link in (evidence.link, evidence.poll.link) if link]
+    found = [evidence.link, evidence.poll.link, *(poll.link for poll in evidence.panel)]
+    return [link for link in found if link]
 
 
 def could_anchor(evidence: Evidence) -> bool:
