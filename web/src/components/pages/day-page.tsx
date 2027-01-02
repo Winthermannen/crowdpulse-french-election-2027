@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { Verdict } from "@/components/verdict";
 import { UNCHECKED } from "@/components/words";
-import { count, date, exact, signed } from "@/lib/format";
+import { count, date, exact, listed, signed } from "@/lib/format";
 import { site, to, type Day } from "@/lib/site";
 
 /** One recorded day: each answer, the reasons kept and what the jurors read. */
@@ -170,6 +170,7 @@ function Record({ day: { record, pilot } }: { day: Day }) {
   }
   return (
     <>
+      <p>With the news, both jurors read {listed(record.also_read)}.</p>
       <p>
         Poll: {record.pollster}
         {record.sponsor && ` for ${record.sponsor}`}, dated {date(record.poll_published)} (

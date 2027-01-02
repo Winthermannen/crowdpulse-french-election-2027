@@ -50,6 +50,9 @@ export function PollsPage() {
           On {date(poll.read_on)} both jurors read this poll together with the news. It is one
           poll, not an average, and{" "}
           {poll.age === 0 ? "it is dated that day" : `it was ${count(poll.age, "day")} old`}.
+          {poll.panel > 0 &&
+            ` They also read the latest poll of ${count(poll.panel, "pollster")}, which this ` +
+              "page does not list."}
         </p>
       </Opening>
       <Section title="First round" intro={<Who poll={poll} />}>

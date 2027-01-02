@@ -34,8 +34,14 @@ export function MethodPage() {
             ],
             [
               "What the jurors read",
-              "The day’s election headlines, the latest opinion poll and the basic facts of the " +
-                "election: who is running, and the calendar.",
+              "The day’s election headlines, the latest poll of each pollster, the basic facts of " +
+                "the election (who is running, and the calendar) and whose Wikipedia page people " +
+                "read far more than usual.",
+            ],
+            [
+              "How they weigh it",
+              "In a fixed order: the facts, the polls, the headlines, and last the Wikipedia " +
+                "readers, who are a hint and never a count. Curiosity is not support.",
             ],
             [
               "What they never see",
@@ -62,8 +68,8 @@ export function MethodPage() {
         <div className="max-w-[62ch] space-y-4 text-lg">
           <p>{UNSCORED}</p>
           <p>
-            Once the result is known, both sides get a Brier Score for every day of the series. It measures how
-            far the odds were from what happened, and lower is better.
+            Once the result is known, both sides get a Brier Score for every day of the series. It
+            measures how far the odds were from what happened, and lower is better.
           </p>
           <p>
             <a href={`${site.repository}/blob/main/SPEC.md`} className="text-link text-blue">

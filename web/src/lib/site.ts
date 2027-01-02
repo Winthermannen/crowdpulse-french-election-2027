@@ -34,6 +34,7 @@ export interface DayNews {
 
 export interface Kept {
   link: string;
+  also_read: string[];
   pollster: string;
   sponsor: string;
   poll_published: string;
@@ -83,6 +84,7 @@ export interface Poll {
   source: string;
   source_link: string;
   candidacies_checked: string | null;
+  panel: number;
   also_read: string[];
 }
 

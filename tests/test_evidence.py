@@ -12,6 +12,7 @@ import pytest
 from fake_providers import recorded_evidence
 
 from fetchers.evidence import EvidenceError, could_anchor
+from fetchers.repere import MAX_POLLSTERS
 from fetchers.http import USER_AGENT, get_bytes
 from fetchers.polls import fetch_evidence
 from fetchers.repere import DATASET_URL, ROWS_URL, read_repere
@@ -365,3 +366,280 @@ def test_live_poll_sources_still_allow_reading():
             robots.parse([])
         for reader in (USER_AGENT, "Claude-User", "ChatGPT-User"):
             assert robots.can_fetch(reader, url), f"{reader} may not read {url}"
+
+
+# --- The panel: the latest poll of each pollster ---
+
+POLLS = "sondages-presidentielle-2027.csv"
+HEAD = "Terrain 1-2 décembre, en ligne · hypothèse unique, six noms : "
+SIX = "Le Pen 30 · Mélenchon 20 · Lisnard 18 · Glucksmann 12 · Philippe 8 · Attal 5 (total 93)"
+
+
+def poll_row(pollster="Ifop-Fiducial", day="2026-12-20", text=HEAD + SIX, sponsor="LCI", **more):
+    return {
+        "date_publication_iso": day,
+        "institut": pollster,
+        "commanditaire": sponsor,
+        "principaux_enseignements": text,
+        "url_source": f"https://www.commission-des-sondages.fr/notice-{pollster}-{day}.pdf",
+    } | more
+
+
+def serve_polls(network, *rows):
+    network.served[network.file(POLLS)] = {"data": list(rows), "links": {"next": None}}
+
+
+def panel(network, now=NOW):
+    return fetch_evidence(now, network).panel
+
+
+def test_the_panel_holds_each_pollsters_latest_poll_of_the_last_30_days(network):
+    found = panel(network)
+
+    # Harris, YouGov, Ifop, OpinionWay, Elabe, Odoxa and Ipsos: the polls of 1 December or later,
+    # and Cluster17's of 30 November is too old. Each pollster appears once, newest first.
+    assert [(p.pollster, p.published) for p in found] == [
+        ("Toluna Harris Interactive", date(2026, 12, 20)),
+        ("YouGov", date(2026, 12, 17)),
+        ("Ifop-Fiducial", date(2026, 12, 16)),
+        ("OpinionWay", date(2026, 12, 15)),
+        ("Elabe", date(2026, 12, 12)),
+        ("Odoxa", date(2026, 12, 8)),
+        ("Ipsos bva", date(2026, 12, 6)),
+    ]
+
+
+def test_a_pollsters_first_hypothesis_is_read_with_its_decimal_commas(network):
+    ifop = next(p for p in panel(network) if p.pollster == "Ifop-Fiducial")
+
+    assert ifop.sponsor == "LCI, Le Figaro et Sud Radio"
+    assert ifop.link.startswith("https://www.commission-des-sondages.fr/")
+    assert [(s.name, s.percent) for s in ifop.scores[:4]] == [
+        ("Le Pen", 31.5),
+        ("Mélenchon", 19.0),
+        ("Lisnard", 17.0),
+        ("Glucksmann", 11.5),
+    ]
+    assert len(ifop.scores) == 14
+    assert sum(score.percent for score in ifop.scores) == 100
+
+
+def test_a_poll_that_leaves_its_first_hypothesis_out_gives_the_first_it_reports(network):
+    yougov = next(p for p in panel(network) if p.pollster == "YouGov")
+
+    # Its text says that hypothesis 1 adds up to 101, and reports hypotheses 2 and 3 only.
+    assert [(s.name, s.percent) for s in yougov.scores[:3]] == [
+        ("Le Pen", 34.0),
+        ("Lisnard", 18.0),
+        ("Mélenchon", 15.0),
+    ]
+    assert sum(score.percent for score in yougov.scores) == 100
+    assert "Philippe" not in {score.name for score in yougov.scores}
+
+
+def test_the_run_offs_are_read_in_the_order_the_pollster_gives_them(network):
+    ifop = next(p for p in panel(network) if p.pollster == "Ifop-Fiducial")
+    odoxa = next(p for p in panel(network) if p.pollster == "Odoxa")
+
+    assert [(d.a.name, d.a.percent, d.b.name, d.b.percent) for d in ifop.duels] == [
+        ("Le Pen", 51.0, "Lisnard", 49.0),
+        ("Le Pen", 55.0, "Glucksmann", 45.0),
+        ("Le Pen", 57.0, "Philippe", 43.0),
+        ("Le Pen", 66.0, "Mélenchon", 34.0),
+    ]
+    assert (odoxa.duels[0].a.name, odoxa.duels[0].b.name) == ("Lisnard", "Le Pen")
+    assert next(p for p in panel(network) if p.pollster == "Ipsos bva").duels == ()
+
+
+def test_a_poll_with_a_bad_run_off_keeps_its_first_round_and_its_good_run_offs(network, caplog):
+    duels = "Le Pen 53 / Lisnard 47, Le Pen 70 / Philippe 40, Le Pen 60 / Attal 40"
+    text = HEAD + SIX + " · trois duels : " + duels
+    serve_polls(network, poll_row(text=text))
+
+    [poll] = panel(network)
+
+    assert [(d.b.name) for d in poll.duels] == ["Lisnard", "Attal"]
+    assert "Philippe" in caplog.text
+
+
+def test_the_panel_is_at_most_eight_pollsters(network):
+    serve_polls(network, *(poll_row(f"Pollster {n}", f"2026-12-{20 - n:02}") for n in range(10)))
+
+    found = panel(network)
+
+    assert MAX_POLLSTERS == 8
+    assert [p.pollster for p in found] == [f"Pollster {n}" for n in range(8)]
+
+
+def test_a_pollster_is_one_pollster_whatever_its_capitals_or_spaces(network):
+    serve_polls(
+        network,
+        poll_row("Ifop-Fiducial", "2026-12-20"),
+        poll_row(" IFOP-fiducial ", "2026-12-24"),
+    )
+
+    assert [p.published for p in panel(network)] == [date(2026, 12, 24)]
+
+
+def test_the_latest_poll_of_a_pollster_is_the_latest_by_date_and_not_by_position(network):
+    serve_polls(
+        network,
+        poll_row("Elabe", "2026-12-10"),
+        poll_row("Elabe", "2026-12-18"),
+        poll_row("Elabe", "2026-12-12"),
+    )
+
+    assert [p.published for p in panel(network)] == [date(2026, 12, 18)]
+
+
+def test_polls_older_than_30_days_or_from_the_future_are_left_out(network, caplog):
+    serve_polls(
+        network,
+        poll_row("Old", "2026-11-30"),
+        poll_row("Edge", "2026-12-01"),
+        poll_row("Tomorrow", "2027-01-01"),
+        poll_row("Later", "2027-01-03"),
+    )
+
+    assert [p.pollster for p in panel(network)] == ["Tomorrow", "Edge"]
+    assert "Later" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("damage", "why"),
+    [
+        pytest.param({"principaux_enseignements": None}, "no text", id="no text"),
+        pytest.param({"principaux_enseignements": "Terrain 1-2 décembre"}, "no scores", id="prose"),
+        pytest.param(
+            {"principaux_enseignements": HEAD + "Le Pen 30 · Mélenchon 20 · Lisnard 18"},
+            "too few", id="three names",
+        ),
+        pytest.param({"principaux_enseignements": HEAD + SIX.replace("Le Pen 30", "Le Pen 90")},
+                     "adds up to 153", id="scores above 101"),
+        pytest.param({"principaux_enseignements": HEAD + SIX.replace("Attal 5", "Attal 1")},
+                     "adds up to", id="scores far below 100"),
+        pytest.param({"date_publication_iso": "soon"}, "date", id="no date"),
+        pytest.param({"date_publication_iso": None}, "date", id="empty date"),
+        pytest.param({"institut": None}, "pollster", id="no pollster"),
+        pytest.param({"institut": ""}, "pollster", id="empty pollster"),
+    ],
+)
+def test_a_row_that_cannot_be_read_is_skipped_with_a_warning(network, caplog, damage, why):
+    serve_polls(network, poll_row("Broken", "2026-12-22", **damage), poll_row("Fine", "2026-12-20"))
+
+    assert [p.pollster for p in panel(network)] == ["Fine"]
+    assert "Broken" in caplog.text or why in caplog.text
+
+
+def test_a_row_without_a_field_is_skipped_and_does_not_stop_the_rest(network):
+    row = poll_row("Broken", "2026-12-22")
+    del row["url_source"]
+    serve_polls(network, row, poll_row("Fine", "2026-12-20"))
+
+    assert [p.pollster for p in panel(network)] == ["Fine"]
+
+
+def test_when_the_latest_poll_of_a_pollster_is_unreadable_its_previous_one_stands(network):
+    serve_polls(
+        network,
+        poll_row("Elabe", "2026-12-22", principaux_enseignements="Terrain 1-2 décembre"),
+        poll_row("Elabe", "2026-12-10"),
+    )
+
+    assert [p.published for p in panel(network)] == [date(2026, 12, 10)]
+
+
+def test_the_betting_filter_runs_on_what_was_read_and_not_on_the_raw_text(network, caplog):
+    raw = HEAD + SIX + " · Tondelier 2 contre 1 au dernier sondage · Lisnard 11 contre 12"
+    serve_polls(network, poll_row(text=raw))
+
+    [poll] = panel(network)
+
+    assert not could_anchor(fetch_evidence(NOW, network))
+    assert poll.pollster == "Ifop-Fiducial"
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"commanditaire": "Polymarket"},
+        {"institut": "Les paris de Kalshi"},
+        {"url_source": "https://polymarket.com/notice.pdf"},
+        {"institut": "DeepSeek"},
+    ],
+)
+def test_a_poll_whose_parsed_fields_could_anchor_a_juror_is_left_out_alone(network, damage, caplog):
+    tainted = poll_row("Tainted", "2026-12-22", **damage)
+    serve_polls(network, tainted, poll_row("Fine", "2026-12-20"))
+
+    evidence = fetch_evidence(NOW, network)
+
+    assert evidence.source.startswith("Repère 2027")
+    assert [p.pollster for p in evidence.panel] == ["Fine"]
+    assert not could_anchor(evidence)
+    assert "anchor" in caplog.text
+
+
+def test_a_candidate_name_that_is_betting_talk_leaves_the_poll_out(network):
+    text = HEAD + SIX.replace("Attal 5", "Polymarket 5")
+    serve_polls(network, poll_row(text=text))
+
+    assert panel(network) == ()
+
+
+def test_the_panel_is_optional_and_the_reference_poll_is_not(network, caplog):
+    network.served[DATASET_URL]["resources"] = [
+        r for r in network.served[DATASET_URL]["resources"] if r["title"] != POLLS
+    ]
+
+    evidence = fetch_evidence(NOW, network)
+
+    assert evidence.source.startswith("Repère 2027")
+    assert evidence.panel == ()
+    assert evidence.poll.pollster == "Toluna Harris Interactive"
+    assert "panel" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "served",
+    [
+        OSError("down"),
+        b"<html>",
+        {"data": "nothing"},
+        {"data": [{}], "links": {"next": "https://elsewhere.example/rows"}},
+    ],
+    ids=["down", "not json", "no rows", "another host"],
+)
+def test_a_polls_file_that_cannot_be_read_gives_an_empty_panel_and_the_day_goes_on(
+    network, served, caplog
+):
+    network.served[network.file(POLLS)] = served
+
+    evidence = fetch_evidence(NOW, network)
+
+    assert evidence.source.startswith("Repère 2027")
+    assert evidence.panel == ()
+    assert "panel" in caplog.text
+
+
+def test_the_panel_is_read_through_the_same_tabular_api(network):
+    fetch_evidence(NOW, network)
+
+    assert network.file(POLLS) in network.asked
+
+
+def test_a_short_run_of_scores_before_the_first_hypothesis_is_not_mistaken_for_it(network):
+    text = (
+        "Le Pen 30 · Lisnard 20 · Le Pen 31 · Mélenchon 19 · Lisnard 18 · Glucksmann 12 · "
+        "Philippe 9 · Attal 5"
+    )
+    serve_polls(network, poll_row(text=text))
+
+    [poll] = panel(network)
+
+    assert [(s.name, s.percent) for s in poll.scores][:3] == [
+        ("Le Pen", 31.0),
+        ("Mélenchon", 19.0),
+        ("Lisnard", 18.0),
+    ]

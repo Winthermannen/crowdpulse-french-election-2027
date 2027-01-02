@@ -11,6 +11,7 @@ from test_day_record import record as day_record
 
 from dashboard.document import SPEC, main, slug
 from dashboard.sources import spec_sources
+from fetchers.attention import Attention
 from fetchers.news import FEEDS, FailedFeed
 from jury.forecast import JuryReasons
 from mcp_server.day_record import JurorRecord, records_beside, write_record
@@ -348,6 +349,45 @@ def test_the_poll_lists_only_what_the_jurors_really_read(ledger, site):
     poll = site()["poll"]
 
     assert poll["also_read"] == [] and poll["duels"] == []
+
+
+def test_a_day_of_prompt_version_2_names_the_one_poll_and_the_facts(ledger, site):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29")
+
+    assert site()["days"][0]["record"]["also_read"] == [
+        "the latest poll",
+        "the basic facts of the election",
+    ]
+    assert site()["poll"]["panel"] == 0
+
+
+def test_a_day_of_prompt_version_3_names_the_panel_and_the_public_attention(ledger, site):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29", attention=Attention())
+    panel = day_record(datetime.date(2026, 12, 29)).evidence.panel
+
+    document = site()
+
+    attention = "whose Wikipedia page people read far more than usual"
+    assert document["days"][0]["record"]["also_read"] == [
+        "the latest poll of each pollster",
+        "the basic facts of the election",
+        attention,
+    ]
+    assert document["poll"]["panel"] == len(panel) > 1
+    assert document["poll"]["also_read"][-2:] == ["the latest poll of each pollster", attention]
+
+
+def test_without_a_panel_the_jurors_are_not_said_to_have_read_one(ledger, site):
+    record_two_days(ledger)
+    evidence = replace(day_record(datetime.date(2026, 12, 29)).evidence, panel=())
+    with_records(ledger, "2026-12-29", evidence=evidence, attention=Attention())
+
+    document = site()
+
+    assert document["days"][0]["record"]["also_read"][0] == "the latest poll"
+    assert document["poll"]["panel"] == 0
 
 
 def test_a_day_names_its_poll_prompt_models_and_failed_feeds_and_links_its_record(ledger, site):

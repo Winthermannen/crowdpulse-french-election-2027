@@ -3,7 +3,7 @@ import { Mark } from "@/components/mark";
 import { OddsBars } from "@/components/odds-bars";
 import { seriesNote, UNSCORED } from "@/components/words";
 import { scaleFor } from "@/lib/chart";
-import { count, date, whole } from "@/lib/format";
+import { count, date, listed, whole } from "@/lib/format";
 import { latest, site, to, type Candidate, type Day, type Odds } from "@/lib/site";
 
 const QUESTION = "Who will win the French presidency in 2027?";
@@ -116,10 +116,10 @@ function Split({ day }: { day: Day }) {
 
 function HowItWorks({ day }: { day: Day }) {
   const headlines = day.news.headlines;
-  const read = [
+  const read = listed([
     headlines ? `the same ${count(headlines, "election headline")}` : "the same election headlines",
-    ...(day.record ? [", the latest poll and the basic facts of the election"] : []),
-  ].join("");
+    ...(day.record?.also_read ?? []),
+  ]);
   return (
     <Section
       wide

@@ -1,5 +1,6 @@
 import json
 import re
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -9,7 +10,7 @@ from urllib.robotparser import RobotFileParser
 import pytest
 
 from fetchers.http import USER_AGENT, get_bytes
-from fetchers.news import FEEDS, NewsError, fetch_headlines, read_news
+from fetchers.news import FEEDS, MAX_HEADLINES, NewsError, fetch_headlines, read_news
 
 FIXTURES = Path(__file__).parent / "fixtures/news"
 NOW = datetime(2026, 12, 26, 18, tzinfo=UTC)
@@ -415,20 +416,38 @@ def test_a_story_cut_from_one_source_can_still_come_from_another():
     assert [headline.source for headline in headlines][-1] == FEEDS[1].name
 
 
-def test_a_full_list_keeps_the_latest_from_every_source():
-    """Busy sources give way first, however old the only headline of a quiet source is."""
+def test_busy_sources_give_way_first_however_old_the_only_headline_of_a_quiet_one_is():
+    busy = [feed.name for feed in FEEDS if not feed.campaign][:14]
 
     def get(url):
         name = next(feed.name for feed in FEEDS if feed.url == url)
         if name == "elabe":
             poll = "Présidentielle : sondage France"
             return feed_of(item(poll, date="Mon, 14 Dec 2026 08:00:00 GMT"))(url)
-        return feed_of(*(item(f"Présidentielle France {name} {n}") for n in range(3)))(url)
+        if name in busy:
+            return feed_of(*(item(f"Présidentielle France {name} {n}") for n in range(3)))(url)
+        return feed_of()(url)
 
     headlines = fetch_headlines(NOW, get=get)
 
-    assert len(headlines) == 60
-    assert {headline.source for headline in headlines} == {feed.name for feed in FEEDS}
+    assert len(headlines) == MAX_HEADLINES == 40
+    assert "elabe" in {headline.source for headline in headlines}
+    # 14 sources with 3 items and one with 1 make 43: three of the third places give way.
+    assert sum(headline.title.endswith(" 2") for headline in headlines) == 11
+
+
+def test_a_party_or_campaign_gives_one_headline_and_every_other_source_three():
+    def get(url):
+        name = next(feed.name for feed in FEEDS if feed.url == url)
+        return feed_of(*(item(f"Présidentielle France {name} {n}") for n in range(3)))(url)
+
+    by_source = Counter(headline.source for headline in fetch_headlines(NOW, get=get))
+
+    parties = {feed.name for feed in FEEDS if feed.campaign}
+    assert len(parties) == 11  # SPEC.md's "Parties and campaigns"
+    assert {by_source[name] for name in parties if name in by_source} == {1}
+    assert max(by_source[name] for name in by_source if name not in parties) <= 3
+    assert sum(by_source.values()) == 40
 
 
 @pytest.mark.parametrize("date", ["", "bientôt", "0001-01-01T00:00:00+01:00"])
@@ -605,7 +624,7 @@ def test_a_source_gives_its_slots_to_the_items_that_name_a_candidate_first():
     ]
     older = item("Lisnard répond à ses détracteurs", date="Sun, 20 Dec 2026 08:00:00 GMT")
 
-    kept = named(from_one("upr", *minor, older))
+    kept = named(from_one("lacroix", *minor, older))
 
     assert "Lisnard répond à ses détracteurs" in kept
     assert "Présidentielle : appel 0" not in kept  # the oldest of the three gave way
@@ -619,7 +638,7 @@ def test_without_candidates_the_slots_go_to_the_newest_as_before():
     ]
     older = item("Présidentielle : Lisnard répond", date="Sun, 20 Dec 2026 08:00:00 GMT")
 
-    assert "Présidentielle : Lisnard répond" not in titles(from_one("upr", *minor, older))
+    assert "Présidentielle : Lisnard répond" not in titles(from_one("lacroix", *minor, older))
 
 
 def test_a_full_list_gives_every_sources_first_place_to_an_item_that_names_a_candidate():
@@ -635,11 +654,9 @@ def test_a_full_list_gives_every_sources_first_place_to_an_item_that_names_a_can
 
     chosen = named(get)
 
-    assert len(chosen) == 60
-    assert sum(t.startswith("Lisnard") for t in chosen) == len(FEEDS)
-    # The 14 places left go to the newest of what the sources still have.
-    assert sum(t.endswith("première") for t in chosen) == 60 - len(FEEDS)
-    assert not any(t.endswith("deuxième") for t in chosen)
+    assert len(chosen) == 40
+    # 46 sources, 40 places: all go to the first places, which name a candidate.
+    assert all(t.startswith("Lisnard") for t in chosen)
 
 
 # --- Feeds that failed ---
@@ -689,3 +706,21 @@ def test_fetch_headlines_gives_the_same_headlines_as_read_news():
         fetch_headlines(NOW, recorded_feeds, CANDIDATES)
         == read_news(NOW, recorded_feeds, CANDIDATES).headlines
     )
+
+
+def test_a_campaign_feed_gives_its_one_place_to_the_item_that_names_a_candidate():
+    minor = [
+        item(f"Présidentielle : appel {n}", date=f"Sat, 26 Dec 2026 1{n}:00:00 GMT")
+        for n in range(3)
+    ]
+    older = item("Lisnard répond à ses détracteurs", date="Sun, 20 Dec 2026 08:00:00 GMT")
+
+    assert named(from_one("upr", *minor, older)) == ["Lisnard répond à ses détracteurs"]
+
+
+def test_the_feeds_marked_as_parties_or_campaigns_are_those_of_the_specs_section():
+    spec = (Path(__file__).parent.parent / "SPEC.md").read_text()
+    section = spec.split("| **Parties and campaigns** | | | |\n")[1].split("| **Polling")[0]
+    listed = re.findall(r"^\| `(\w+)`:", section, flags=re.MULTILINE)
+
+    assert [feed.name for feed in FEEDS if feed.campaign] == listed

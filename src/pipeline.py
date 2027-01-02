@@ -12,6 +12,7 @@ from typing import NamedTuple
 
 from pydantic import ValidationError
 
+from fetchers.attention import fetch_attention
 from fetchers.evidence import EvidenceError
 from fetchers.news import Headline, NewsError, read_news
 from fetchers.polls import fetch_evidence
@@ -118,7 +119,9 @@ def _record(ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]
     # The jury costs money, so it comes after the requests that can fail for free.
     odds = fetch_market_odds(candidates)
     news = read_news(now, candidates=candidates)
-    briefing = Briefing(now.date(), news.headlines, fetch_evidence(now))
+    # It never fails the day: what could not be read is named in the briefing and the record.
+    attention = fetch_attention(now, candidates=candidates, sleep=sleep)
+    briefing = Briefing(now.date(), news.headlines, fetch_evidence(now), attention)
     verdict = run_jury(candidates, briefing, sleep)  # never give it the odds
     # Built before the ledger changes, so that a record that cannot be built records nothing.
     day = DayRecord(
@@ -130,6 +133,7 @@ def _record(ledger: Path, now: datetime.datetime, sleep: Callable[[float], None]
             for h in briefing.headlines
         ],
         failed_feeds=news.failed,
+        attention=attention,
         jurors={
             name: JurorRecord(model=reply.model, build=reply.build, answer=json.loads(reply.text))
             for name, reply in verdict.replies.items()

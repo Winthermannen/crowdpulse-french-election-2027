@@ -22,6 +22,7 @@ from test_dashboard import (
 )
 
 from dashboard.document import main
+from fetchers.attention import Attention
 from fetchers.news import FailedFeed
 from mcp_server.day_record import JurorRecord
 from mcp_server.ledger import COLUMNS
@@ -74,7 +75,9 @@ def pages(tmp_path_factory):
             "deepseek": JurorRecord(model="deepseek-v4", answer=answer("x" * 601)),
         }
         failed = [FailedFeed("melenchon2027", LOUD)]
-        with_records(ledger, "2026-12-29", jurors=jurors, failed_feeds=failed)
+        with_records(
+            ledger, "2026-12-29", jurors=jurors, failed_feeds=failed, attention=Attention()
+        )
 
     return build(tmp_path_factory.mktemp("site"), fill)
 
@@ -182,6 +185,18 @@ def test_the_poll_tab_shows_the_poll_with_what_french_rules_ask_for(pages):
     assert "M. Le Pen 50% D. Lisnard 50%" in poll
     assert "margins of error" in poll and "Commission des sondages" in poll
     assert "A poll is a snapshot, not a forecast." in poll
+
+
+def test_the_site_says_what_the_jurors_of_prompt_version_3_read(pages, pilot):
+    panel = "the latest poll of each pollster"
+    attention = "whose Wikipedia page people read far more than usual"
+
+    for address in ("/", "/polls/", "/days/2026-12-29/", "/method/"):
+        assert panel in words(pages[address]) and attention in words(pages[address]), address
+    poll = words(pages["/polls/"])
+    assert re.search(r"They also read the latest poll of \d+ pollsters, which this page", poll)
+    assert panel in words(pilot["/"]) and attention in words(pilot["/"]), "what the series adds"
+    assert panel not in words(pages["/days/2026-12-27/"]), "a pilot day had only the news"
 
 
 def test_the_scoreboard_has_the_gap_the_charts_and_every_day(pages):

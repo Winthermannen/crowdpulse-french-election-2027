@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from fetchers.attention import Attention
 from fetchers.evidence import Evidence
 from fetchers.news import FailedFeed
 
@@ -20,7 +21,9 @@ class PromptUsed(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     version: str  # the label that the prompt's wording is released under
-    sha256: str  # of the wording itself, with its blanks unfilled
+    # Version 2: of the template, with its blanks unfilled. From version 3: of fixed example
+    # prompts, fully rendered, so that the wording the code writes around the evidence counts too.
+    sha256: str
 
 
 class JurorRecord(BaseModel):
@@ -49,10 +52,13 @@ class DayRecord(BaseModel):
 
     date: datetime.date
     prompt: PromptUsed
-    evidence: Evidence  # the poll used and the election facts, as the jurors read them
+    evidence: Evidence  # the polls used and the election facts, as the jurors read them
     headlines: list[HeadlineLink]
     failed_feeds: list[FailedFeed]
     jurors: dict[str, JurorRecord]
+    # Who was flagged for public attention, and whose page views could not be read. `None` on the
+    # days before prompt version 3, which had no such evidence: that is not the same as nobody.
+    attention: Attention | None = None
 
 
 def records_beside(ledger: Path) -> Path:

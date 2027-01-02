@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from dashboard.reading import Reading, plain, read_evidence
 from dashboard.sources import Source, known_sources, read_summary
-from fetchers.evidence import Duel, Evidence, Score
+from fetchers.evidence import Duel, Score
 from fetchers.news import FEEDS, FailedFeed
 from jury.answer import CandidateForecast
 from jury.forecast import JuryReasons
@@ -96,6 +96,7 @@ class Kept:
     """What the record of a day says of that day's run."""
 
     link: str
+    also_read: list[str]  # what both jurors read besides the headlines
     pollster: str
     sponsor: str
     poll_published: Date
@@ -156,7 +157,8 @@ class PollRead:
     source: str
     source_link: str
     candidacies_checked: Date | None
-    also_read: list[str]  # the other facts the jurors were given
+    panel: int  # how many pollsters' latest polls they read too, which the site does not list
+    also_read: list[str]  # what else the jurors were given besides the news
 
 
 @dataclass(frozen=True)
@@ -338,6 +340,11 @@ def _kept(record: DayRecord) -> Kept:
     poll = record.evidence.poll
     return Kept(
         link=f"{REPOSITORY}/blob/main/data/days/{record.date}.json",
+        also_read=[
+            "the latest poll of each pollster" if _panel(record) else "the latest poll",
+            "the basic facts of the election",
+            *_attention(record),
+        ],
         pollster=poll.pollster,
         sponsor=poll.sponsor,
         poll_published=poll.published,
@@ -365,7 +372,13 @@ def _poll(record: DayRecord) -> PollRead:
         source=evidence.source,
         source_link=evidence.link,
         candidacies_checked=evidence.checked,
-        also_read=_also_read(evidence),
+        panel=_panel(record),
+        also_read=[
+            *(["who is running"] if evidence.candidacies else []),
+            *(["the calendar of the election"] if evidence.events else []),
+            *(["the latest poll of each pollster"] if _panel(record) else []),
+            *_attention(record),
+        ],
     )
 
 
@@ -373,11 +386,16 @@ def _run_off(duel: Duel, seen: Date) -> RunOff:
     return RunOff(duel.a, duel.b, duel.pollster, duel.published, _age(duel.published, seen))
 
 
-def _also_read(evidence: Evidence) -> list[str]:
-    return [
-        *(["who is running"] if evidence.candidacies else []),
-        *(["the calendar of the election"] if evidence.events else []),
-    ]
+def _panel(record: DayRecord) -> int:
+    """How many polls of the panel the jurors read. Before prompt version 3 they read none."""
+    return 0 if record.attention is None else len(record.evidence.panel)
+
+
+def _attention(record: DayRecord) -> list[str]:
+    """Public attention, if the jurors were told of it: from prompt version 3."""
+    if record.attention is None:
+        return []
+    return ["whose Wikipedia page people read far more than usual"]
 
 
 def _age(published: Date, seen: Date) -> int:
