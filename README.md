@@ -19,34 +19,35 @@ A jury of independent frontier models, given only the news, can forecast the ele
 
 <!-- scoreboard:start -->
 
-2 days recorded, from 2026-12-31 to 2027-01-01. There is no Brier Score before the election: it needs the result, so scoring happens afterwards. Until then a gap shows only that the jury and the crowd disagree, not who is right.
+3 days recorded, from 2026-12-31 to 2027-01-02. There is no Brier Score before the election: it needs the result, so scoring happens afterwards. Until then a gap shows only that the jury and the crowd disagree, not who is right.
 
-### Chance of winning, 2027-01-01
+### Chance of winning, 2027-01-02
 
 The gap is the AI jury's average minus the crowd, in percentage points.
 
 | Candidate | Crowd | AI jury | Gap | Claude | DeepSeek |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Marine Le Pen | 47.71% | 28.50% | -19.21 | 42.00% | 15.00% |
-| David Lisnard | 28.76% | 1.75% | -27.01 | 0.50% | 3.00% |
-| Jean-Luc Mélenchon | 9.37% | 8.50% | -0.87 | 7.00% | 10.00% |
-| François Hollande | 5.97% | 2.00% | -3.97 | 1.00% | 3.00% |
-| Raphaël Glucksmann | 2.42% | 7.50% | +5.08 | 5.00% | 10.00% |
-| Other | 1.83% | 2.75% | +0.92 | 2.50% | 3.00% |
-| Jordan Bardella | 1.38% | 20.00% | +18.62 | 13.00% | 27.00% |
-| Édouard Philippe | 1.13% | 16.50% | +15.37 | 20.00% | 13.00% |
-| Dominique de Villepin | 1.13% | 1.50% | +0.37 | 1.00% | 2.00% |
-| Gabriel Attal | 0.15% | 5.25% | +5.10 | 4.50% | 6.00% |
-| Bruno Retailleau | 0.15% | 5.75% | +5.60 | 3.50% | 8.00% |
+| Marine Le Pen | 48.58% | 41.00% | -7.58 | 50.00% | 32.00% |
+| David Lisnard | 28.56% | 1.00% | -27.56 | 0.50% | 1.50% |
+| Jean-Luc Mélenchon | 8.59% | 9.00% | +0.41 | 9.00% | 9.00% |
+| François Hollande | 6.02% | 2.25% | -3.77 | 1.50% | 3.00% |
+| Raphaël Glucksmann | 2.48% | 5.50% | +3.02 | 5.00% | 6.00% |
+| Other | 1.77% | 4.75% | +2.98 | 3.00% | 6.50% |
+| Jordan Bardella | 1.37% | 6.50% | +5.13 | 2.00% | 11.00% |
+| Édouard Philippe | 1.16% | 18.50% | +17.34 | 20.00% | 17.00% |
+| Dominique de Villepin | 1.16% | 1.00% | -0.16 | 1.00% | 1.00% |
+| Gabriel Attal | 0.15% | 5.50% | +5.35 | 4.00% | 7.00% |
+| Bruno Retailleau | 0.15% | 5.00% | +4.85 | 4.00% | 6.00% |
 
-Diverging by 3 points or more: Gabriel Attal (+5.10), Jordan Bardella (+18.62), Raphaël Glucksmann (+5.08), François Hollande (-3.97), Marine Le Pen (-19.21), David Lisnard (-27.01), Édouard Philippe (+15.37), Bruno Retailleau (+5.60).
+Diverging by 3 points or more: Gabriel Attal (+5.35), Jordan Bardella (+5.13), Raphaël Glucksmann (+3.02), François Hollande (-3.77), Marine Le Pen (-7.58), David Lisnard (-27.56), Édouard Philippe (+17.34), Bruno Retailleau (+4.85).
 
 ### Gap over time
 
-The mean gap is the average over all candidates, ignoring the sign. It is 8.98 points over all recorded days. The table shows the latest 14 at most.
+The mean gap is the average over all candidates, ignoring the sign. It is 8.36 points over all recorded days. The table shows the latest 14 at most.
 
 | Date | Mean gap | Candidates diverging |
 | --- | ---: | ---: |
+| 2027-01-02 | 7.11 | 8 |
 | 2027-01-01 | 9.28 | 8 |
 | 2026-12-31 | 8.68 | 8 |
 
