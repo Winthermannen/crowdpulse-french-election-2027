@@ -27,9 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    outputs:
-      # Empty when no page was uploaded, so that nothing is deployed.
-      page: ${{ steps.upload.outputs.artifact_id }}
     timeout-minutes: 45 # a juror that uses all its attempts takes about 31
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,12 +70,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m scoreboard
 
-      # Built from the ledger and the jury notes. It is deployed, not committed.
-      - name: Build the dashboard
-        id: dashboard
-        if: ${{ !cancelled() }}
-        run: python -m dashboard
-
       - name: Commit what changed
         if: ${{ !cancelled() }}
         run: |
@@ -95,17 +86,54 @@ jobs:
           git pull --rebase
           git push
 
-      - name: Upload the dashboard
-        id: upload
-        if: ${{ !cancelled() && steps.dashboard.outcome == 'success' }}
+  # Builds the website from what is committed. It also runs when the alert failed, because the
+  # snapshot is recorded then. It is a job of its own so that npm's packages never run beside the
+  # jurors' keys or a token that can write to the repository.
+  site:
+    needs: pulse
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }} # with the snapshot that the pulse job has just committed
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+
+      - name: Write the site's data
+        run: |
+          pip install -e .
+          python -m dashboard
+
+      - name: Build the site
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+          # The links within the site need the address that it is served at.
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+
+      - name: Upload the site
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
 
-  # Publishes the dashboard even when the alert failed, because the snapshot is recorded then.
+  # Publishes the site even when the alert failed, but not when the site did not build.
   deploy:
-    needs: pulse
-    if: ${{ !cancelled() && needs.pulse.outputs.page != '' }}
+    needs: site
+    if: ${{ !cancelled() && needs.site.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

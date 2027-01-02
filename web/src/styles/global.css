@@ -1,0 +1,165 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/figtree";
+
+@custom-variant dark (&:is(.dark *));
+
+/* The French blue and red, on white. The crowd is always blue and the jury always red; the two
+   jurors differ by shape as well, because DeepSeek's lighter red is not enough on its own. */
+:root {
+  --blue: #000091;
+  --red: #e1000f;
+  --red-light: #d9737a;
+  --ink: #0d0d1c;
+
+  --background: #fff;
+  --foreground: var(--ink);
+  --card: #fff;
+  --card-foreground: var(--ink);
+  --popover: #fff;
+  --popover-foreground: var(--ink);
+  --primary: var(--blue);
+  --primary-foreground: #fff;
+  --secondary: #f1f2f9;
+  --secondary-foreground: var(--blue);
+  --muted: #f5f6fb;
+  --muted-foreground: #565870;
+  --accent: #f1f2f9;
+  --accent-foreground: var(--blue);
+  --destructive: var(--red);
+  --border: #dcdde8;
+  --input: #8a8ca3;
+  --ring: var(--blue);
+  --radius: 0rem;
+}
+
+@theme inline {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-blue: var(--blue);
+  --color-red: var(--red);
+  --color-crowd: var(--blue);
+  --color-jury: var(--red);
+  --color-claude: var(--red);
+  --color-deepseek: var(--red-light);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-4xl: var(--radius);
+}
+
+/* A table wider than the screen scrolls in its own box. A shadow shows at the side with more. */
+[data-slot="table-container"] {
+  background:
+    linear-gradient(to right, #fff 30%, transparent) left / 3rem 100% no-repeat local,
+    linear-gradient(to left, #fff 30%, transparent) right / 3rem 100% no-repeat local,
+    linear-gradient(to right, rgb(0 0 145 / 0.22), transparent) left / 1rem 100% no-repeat scroll,
+    linear-gradient(to left, rgb(0 0 145 / 0.22), transparent) right / 1rem 100% no-repeat scroll;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+    color-scheme: light;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply bg-background text-base text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  li,
+  blockquote {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--blue);
+    color: #fff;
+  }
+}
+
+/* One type scale above the body size: each step carries its line height and tracking. They are not
+   Tailwind `text-*` sizes, because `cn` would take those for colours and drop them. */
+@utility type-display {
+  font-size: clamp(2.75rem, 7.4vw, 7.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  margin-inline-start: -0.02em; /* large letters start a little inside their box */
+}
+@utility type-title {
+  font-size: clamp(2.25rem, 4.6vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+@utility type-name {
+  font-size: clamp(1.75rem, 3.1vw, 2.875rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+@utility type-lead {
+  font-size: clamp(1.1875rem, 1.6vw, 1.4375rem);
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+
+/* The page's side margin, the same everywhere. Bands of colour run past it to the edges. */
+@utility gutter {
+  padding-inline: clamp(1rem, 2.6vw, 2.5rem);
+}
+
+@utility text-link {
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.18em;
+  @media (hover: hover) {
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+  }
+}
+
+/* Moving from tab to tab fades the page instead of flashing it. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 160ms;
+  }
+}

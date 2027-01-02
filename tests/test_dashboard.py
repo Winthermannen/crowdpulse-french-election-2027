@@ -1,24 +1,23 @@
-"""Tests build the dashboard page from a ledger. The expected numbers are worked out by hand."""
+"""Tests build the site's document from a ledger. The expected numbers are worked out by hand."""
 
 import datetime
+import json
 import re
-from html import unescape
+from dataclasses import replace
 
 import pytest
-from fake_providers import ROOT
+from fake_providers import ROOT, answer
 from test_day_record import record as day_record
 
-from dashboard.charts import scale_for
-from dashboard.page import SPEC, main
+from dashboard.document import SPEC, main, slug
 from dashboard.sources import spec_sources
 from fetchers.news import FEEDS, FailedFeed
 from jury.forecast import JuryReasons
-from mcp_server.day_record import records_beside, write_record
+from mcp_server.day_record import JurorRecord, records_beside, write_record
 from mcp_server.jury_notes import append_notes, notes_beside
 from mcp_server.ledger import COLUMNS, Snapshot, append_snapshot
 
 CANDIDATES = ("Marine Le Pen", "Édouard Philippe", "Other")
-UNCHECKED = "Written by the AI models and not fact-checked."
 SAME = dict.fromkeys(("crowd_prob", "ai_claude", "ai_deepseek"), (0.5, 0.3, 0.2))
 
 
@@ -30,23 +29,27 @@ def ledger(tmp_path):
 
 
 @pytest.fixture
-def page(tmp_path, ledger):
-    """Build the page from the ledger as it is when the test asks, and return its text."""
+def site(tmp_path, ledger):
+    """Write the document from the ledger as it is when the test asks, and return it."""
 
     def build():
-        main(tmp_path / "site", ledger)
-        return (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
+        main(tmp_path / "site.json", ledger)
+        return json.loads((tmp_path / "site.json").read_text(encoding="utf-8"))
 
     return build
 
 
 def record(
-    ledger, date, news="3 election headlines from 2 sources: lacroix 2, mediapart 1", **columns
+    ledger,
+    date,
+    news="3 election headlines from 2 sources: lacroix 2, mediapart 1",
+    names=CANDIDATES,
+    **columns,
 ):
-    """Record a day. Each column holds the probabilities of the three CANDIDATES."""
+    """Record a day. Each column holds the probabilities of the candidates called `names`."""
     forecasts = [
         {"candidate": name} | {column: values[i] for column, values in columns.items()}
-        for i, name in enumerate(CANDIDATES)
+        for i, name in enumerate(names)
     ]
     snapshot = Snapshot(
         date=date,
@@ -55,7 +58,7 @@ def record(
         news_summary=news,
         forecasts=forecasts,
     )
-    assert append_snapshot(ledger, snapshot, CANDIDATES) == 3
+    assert append_snapshot(ledger, snapshot, names) == len(names)
 
 
 def record_two_days(ledger):
@@ -79,433 +82,12 @@ def record_two_days(ledger):
     )
 
 
-def section(page, name):
-    """The part of the page under one heading, as HTML."""
-    return page.split(f'<section id="{name}"')[1].split("</section>")[0]
-
-
-def words(html):
-    """What a reader sees of it: the text, without tags and with single spaces."""
-    html = re.sub(r"<(style|title).*?</\1>", " ", html, flags=re.DOTALL)
-    html = re.sub(r"</?(strong|b|a)\b[^>]*>", "", html)  # these do not separate words
-    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
-
-
-def body_rows(html):
-    """The rows of the first table in it, without the header."""
-    return [row.split("</tr>")[0].partition(">")[2] for row in html.split("<tr")[2:]]
-
-
-def panel(page, name):
-    """One candidate's chart over time."""
-    [found] = [
-        part.split("</figure>")[0]
-        for part in section(page, "trend").split("<figure")[1:]
-        if name in words(part.split("</figcaption>")[0].partition(">")[2])
-    ]
-    return found
-
-
-def test_before_the_first_run_it_says_that_nothing_is_recorded(page):
-    text = page()
-
-    assert "No day is recorded yet." in words(text)
-    assert "<table" not in text.split('<section id="sources"')[0]
-    assert 'class="trend"' not in text  # nothing to draw
-    assert "no winner" in text and "no Brier Score" in text
-    assert 'id="source-lacroix"' in text  # the sources are still shown
-
-
-def test_the_page_opens_with_what_each_forecaster_says_about_the_crowds_favourite(ledger, page):
-    record_two_days(ledger)
-
-    text = page()
-
-    assert "CrowdPulse The favouritesLatest" in words(text)  # the day may be over by the time it is read
-    lede = words(section(text, "top"))
-    assert "Who will win the French presidency in 2027?" in lede
-    assert (
-        "As of 29 December 2026 The crowd gives Édouard Philippe a 50% chance. "
-        "Claude says 49%, DeepSeek 49%."
-    ) in lede
-
-
-def test_the_largest_split_is_named_without_saying_who_is_right(ledger, page):
-    record(
-        ledger,
-        "2026-12-27",
-        crowd_prob=(0.50, 0.30, 0.20),
-        ai_claude=(0.50, 0.09, 0.41),
-        ai_deepseek=(0.50, 0.11, 0.39),
-    )
-
-    lede = words(section(page(), "top"))
-
-    # `Other` differs as much, but it is nobody in particular.
-    assert (
-        "Crowd and jury are furthest apart on Édouard Philippe: 30% from the crowd, 10% from the jury."
-        in lede
-    )
-
-
-def test_every_candidate_is_placed_by_the_crowd_and_both_jurors_on_one_scale(ledger, page):
-    record_two_days(ledger)
-
-    today = section(page(), "today")
-
-    assert "29 December 2026" in words(today)
-    rows = body_rows(today)
-    assert [words(row) for row in rows] == [
-        "Édouard Philippe 50.0% 49.0% 49.0% 49.0%",
-        "Marine Le Pen 30.0% 30.0% 30.0% 30.0%",
-        "Other 20.0% 21.0% 21.0% 21.0%",
-    ]
-    # The axis ends at 50%, so 30% sits at 60% of its width.
-    for forecaster in ("crowd", "claude", "deepseek"):
-        assert re.search(rf'class="spot {forecaster}" style="left:60.00%"', rows[1])
-
-
-def test_one_day_is_drawn_as_labelled_points_without_lines(ledger, page):
-    record(ledger, "2026-12-27", **SAME)
-
-    text = page()
-
-    assert "1 day recorded" in words(text)
-    assert "<polyline" not in text  # one point has no line
-    assert "lines start with the second recorded day" in words(section(text, "trend"))
-    for name in CANDIDATES:
-        chart = panel(text, name)
-        assert words(chart).count("Crowd") == 1
-        for forecaster in ("crowd", "claude", "deepseek"):
-            assert chart.count(f'href="#mark-{forecaster}"') == 1
-
-
-def test_each_candidate_has_the_crowd_and_both_jurors_on_the_same_axes(ledger, page):
-    record_two_days(ledger)
-    record(
-        ledger,
-        "2026-12-30",
-        crowd_prob=(0.30, 0.50, 0.20),
-        ai_claude=(0.30, 0.49, 0.21),
-        ai_deepseek=(0.30, 0.49, 0.21),
-    )
-
-    text = page()
-
-    assert "3 days recorded" in words(text)
-    for name in CANDIDATES:
-        chart = panel(text, name)
-        assert chart.count("<svg") == 1
-        for forecaster in ("crowd", "claude", "deepseek"):
-            # The 29th and 30th are joined. Nothing is recorded for the 28th, and it shows.
-            assert chart.count(f'<polyline class="line {forecaster}"') == 1
-            assert chart.count(f'<line class="bridge {forecaster}"') == 1
-            assert chart.count(f'<circle class="{forecaster}"') == 1  # the 27th stands alone
-    chart = words(panel(text, "Marine Le Pen"))
-    assert "Crowd 30%" in chart and "Claude 30%" in chart and "DeepSeek 30%" in chart
-    assert "27 Dec · Crowd 50% · Claude 44% · DeepSeek 50%" in chart  # the readout on hover
-
-
-@pytest.mark.parametrize("highest", [0.015, 0.04, 0.2, 0.47, 0.6, 0.65, 0.85, 0.95, 1.0])
-def test_an_axis_ends_on_one_of_its_evenly_spaced_lines(highest):
-    ticks = scale_for(highest).ticks
-
-    assert ticks[0] == 0 and ticks[-1] == pytest.approx(scale_for(highest).top)
-    assert ticks[-1] >= highest
-
-
-def test_a_candidate_who_is_no_longer_recorded_says_until_when(ledger, page):
-    record(ledger, "2026-12-27", **SAME)
-    snapshot = Snapshot(
-        date="2026-12-28",
-        market_id="79987",
-        question="French Presidential Election Winner",
-        news_summary="news",
-        forecasts=[
-            {"candidate": name, "crowd_prob": 0.5, "ai_claude": 0.5, "ai_deepseek": 0.5}
-            for name in ("Marine Le Pen", "Other")
-        ],
-    )
-    append_snapshot(ledger, snapshot, ("Marine Le Pen", "Other"))
-
-    text = page()
-
-    assert "last recorded on 27 December 2026" in words(panel(text, "Édouard Philippe"))
-    assert "last recorded" not in words(panel(text, "Marine Le Pen"))
-
-
-def test_a_candidate_with_small_chances_is_drawn_on_a_smaller_scale(ledger, page):
-    record(
-        ledger,
-        "2026-12-27",
-        crowd_prob=(0.56, 0.40, 0.04),
-        ai_claude=(0.56, 0.40, 0.04),
-        ai_deepseek=(0.57, 0.39, 0.04),
-    )
-
-    text = page()
-
-    assert "60%" in words(panel(text, "Marine Le Pen"))  # the shared axis of the leading ones
-    assert "60%" in words(panel(text, "Édouard Philippe"))
-    assert "60%" not in words(panel(text, "Other"))
-    assert "smaller scale" in words(section(text, "trend"))
-
-
-# --- The jury's reasons ---
-
-
 def explain(ledger, date, *names):
     append_notes(
         notes_beside(ledger),
         datetime.date.fromisoformat(date),
         [JuryReasons(name, f"Claude on {name}.", f"DeepSeek on {name}.") for name in names],
     )
-
-
-def test_the_latest_days_reasons_stand_beside_each_jurors_odds(ledger, page):
-    record(ledger, "2026-12-26", **SAME)
-    record_two_days(ledger)
-    explain(ledger, "2026-12-27", "Other")
-    explain(ledger, "2026-12-29", "Édouard Philippe", "Marine Le Pen")
-
-    why = words(section(page(), "why"))
-
-    assert (
-        "Claude 49% Claude on Édouard Philippe. DeepSeek 49% DeepSeek on Édouard Philippe." in why
-    )
-    assert why.index("on Édouard Philippe") < why.index("on Marine Le Pen")
-    assert "on Other" not in why
-    # The jury's average: Philippe 33% to 49%, Le Pen 47% to 30%.
-    assert "Up 16.0 points since 27 Dec" in why
-    assert "Down 17.0 points since 27 Dec" in why
-
-
-def test_an_earlier_days_reasons_stay_with_that_day(ledger, page):
-    record_two_days(ledger)
-    explain(ledger, "2026-12-27", "Marine Le Pen")
-    explain(ledger, "2026-12-29", "Édouard Philippe")
-
-    text = page()
-
-    assert "Claude on Marine Le Pen." in words(day_of(text, "2026-12-27"))
-    assert "Claude on Édouard Philippe." not in words(day_of(text, "2026-12-27"))
-
-
-def test_a_day_without_reasons_says_so(ledger, page):
-    record(ledger, "2026-12-27", **SAME)
-
-    text = page()
-
-    assert "No reasons are recorded for 27 December 2026" in words(section(text, "why"))
-    assert UNCHECKED not in words(text)  # there is nothing to warn about
-
-
-def test_reasons_are_labelled_as_unchecked_ai_text_wherever_they_stand(ledger, page):
-    record_two_days(ledger)
-    explain(ledger, "2026-12-27", "Marine Le Pen")
-    explain(ledger, "2026-12-29", "Édouard Philippe")
-
-    text = page()
-
-    assert UNCHECKED in words(section(text, "why"))
-    assert UNCHECKED in words(day_of(text, "2026-12-27"))
-
-
-def test_an_unusable_reason_is_named_as_such_beside_the_odds(ledger, page):
-    record(ledger, "2026-12-27", **SAME)
-    append_notes(
-        notes_beside(ledger),
-        datetime.date(2026, 12, 27),
-        [JuryReasons("Marine Le Pen", "", "She leads.")],
-    )
-
-    why = words(section(page(), "why"))
-
-    assert "Claude 50% No usable reason given. DeepSeek 50% She leads." in why
-
-
-def test_a_reason_cannot_add_markup(ledger, page):
-    record(ledger, "2026-12-27", **SAME)
-    append_notes(
-        notes_beside(ledger),
-        datetime.date(2026, 12, 27),
-        [JuryReasons("Marine Le Pen", "<script>alert(1)</script>", "<b>bold</b>")],
-    )
-
-    text = page()
-
-    assert "<script" not in text and "<b>bold" not in text
-    assert "&lt;script&gt;" in text
-
-
-def test_damaged_notes_build_no_page(tmp_path, ledger):
-    notes_beside(ledger).write_text("not,the,header\n", encoding="utf-8")
-
-    with pytest.raises(SystemExit, match="not built.*jury_notes.csv"):
-        main(tmp_path / "site", ledger)
-
-    assert not (tmp_path / "site").exists()
-
-
-# --- Every day, and the gap ---
-
-
-def day_of(page, date):
-    return page.split(f'<details id="day-{date}"')[1].split("</details>")[0]
-
-
-def test_the_table_holds_every_day_with_each_jurors_own_answer(ledger, page):
-    record_two_days(ledger)
-
-    text = page()
-
-    day = day_of(text, "2026-12-27")
-    assert "Candidate Crowd Claude DeepSeek AI jury Gap" in words(day)
-    assert "Marine Le Pen 50.00% 44.00% 50.00% 47.00% −3.00" in words(day)
-    assert text.index('id="day-2026-12-29"') < text.index('id="day-2026-12-27"')  # latest first
-
-
-def test_the_gap_is_shown_for_everyone_with_the_alert_line(ledger, page):
-    record(
-        ledger,
-        "2026-12-27",
-        crowd_prob=(0.50, 0.30, 0.20),
-        ai_claude=(0.44, 0.35, 0.21),
-        ai_deepseek=(0.44, 0.34, 0.22),
-    )
-
-    gap = section(page(), "gap")
-
-    assert "2 of 3 candidates are at or past the alert line of 3 percentage points" in words(gap)
-    # The mean of 6, 4.5 and 1.5 points.
-    assert "4.00 points" in words(gap)
-    rows = body_rows(gap)
-    assert [words(row) for row in rows] == [
-        "Marine Le Pen −6.0",
-        "Édouard Philippe +4.5",
-        "Other +1.5",
-    ]
-    for row in rows:
-        assert row.count('class="alert-line"') == 2  # +3 and -3
-        assert row.count('class="alert-band"') == 1  # between them, over time
-
-
-def test_it_names_no_winner_and_no_leader(ledger, page):
-    record_two_days(ledger)
-
-    text = page()
-
-    assert "no winner" in text
-    assert "no Brier Score" in text
-    assert "no leader" in text
-    assert "not who is right" in text
-
-
-def test_it_lists_every_news_source_with_its_name_and_link(page):
-    text = page()
-
-    assert len(FEEDS) == 46
-    for feed in FEEDS:
-        assert f'id="source-{feed.name}"' in text
-        assert f'href="{feed.url}"' in text
-    assert "La Croix" in text and "Mediapart" in text
-    assert "currently configured" in text  # earlier days may have used others
-
-
-def test_the_source_list_is_the_one_the_fetcher_reads():
-    sources = spec_sources(SPEC.read_text(encoding="utf-8"))
-
-    assert [source.id for source in sources] == [feed.name for feed in FEEDS]
-    assert [source.feed for source in sources] == [feed.url for feed in FEEDS]
-
-
-def test_a_day_shows_which_sources_fed_it(ledger, page):
-    record_two_days(ledger)
-
-    text = page()
-
-    day = day_of(text, "2026-12-27")
-    assert "4 election headlines from 3 sources" in day
-    assert '<a href="#source-lacroix">La Croix</a> 2' in day
-    assert '<a href="#source-mediapart">Mediapart</a> 1' in day
-    assert "franceinfo 1 (no longer configured)" in day
-
-
-def test_a_summary_it_cannot_read_is_shown_as_recorded(ledger, page):
-    record(ledger, "2026-12-27", news="2 election headlines from 1 source", **SAME)
-
-    text = page()
-
-    assert "2 election headlines from 1 source" in text
-
-
-def test_text_from_the_ledger_cannot_add_markup(ledger, page):
-    record(ledger, "2026-12-27", news="<script>alert(1)</script>", **SAME)
-
-    text = page()
-
-    assert "<script>" not in text
-    assert "&lt;script&gt;" in text
-
-
-def test_many_days_still_render(ledger, page):
-    for day in range(1, 61):
-        date = datetime.date(2027, 1, 1) + datetime.timedelta(days=day - 1)
-        record(ledger, date.isoformat(), **SAME)
-
-    text = page()
-
-    assert "60 days recorded, from 1 January 2027 to 1 March 2027" in words(text)
-    assert text.count('<polyline class="line') == 3 * len(CANDIDATES)
-    recent, earlier = section(text, "record").split('<details class="earlier"')
-    assert recent.count('id="day-') == 14
-    assert "46 earlier days" in words(earlier) and earlier.count('id="day-') == 46
-
-
-def test_running_it_twice_changes_nothing(tmp_path, ledger):
-    record_two_days(ledger)
-    before = ledger.read_bytes()
-    main(tmp_path / "site", ledger)
-    first = (tmp_path / "site" / "index.html").read_bytes()
-
-    main(tmp_path / "site", ledger)
-
-    assert (tmp_path / "site" / "index.html").read_bytes() == first
-    assert ledger.read_bytes() == before
-
-
-def test_the_page_needs_no_script_and_no_request(ledger, page):
-    record_two_days(ledger)
-
-    text = page()
-
-    assert "<script" not in text
-    assert not re.search(r"<(link|img|iframe)|@import|url\((?!data:)", text)
-
-
-def test_a_damaged_ledger_builds_no_page(tmp_path, ledger):
-    ledger.write_text("not,the,header\n", encoding="utf-8")
-
-    with pytest.raises(SystemExit, match="not built"):
-        main(tmp_path / "site", ledger)
-
-    assert not (tmp_path / "site").exists()
-
-
-def test_the_repository_ledger_builds(tmp_path):
-    main(tmp_path / "site", ROOT / "data/predictions.csv")
-
-    assert (tmp_path / "site" / "index.html").exists()
-
-
-def test_the_readme_title_names_the_election_and_links_the_dashboard():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-
-    assert readme.startswith("# CrowdPulse: 2027 French Presidential Election\n")
-    assert re.search(r"\[[^\]]*dashboard[^\]]*\]\(https://[^)]+\)", readme, re.IGNORECASE)
-
-
-# --- The poll and the series ---
 
 
 def with_records(ledger, *days, **changes):
@@ -515,269 +97,390 @@ def with_records(ledger, *days, **changes):
         )
 
 
-def test_before_any_day_record_the_page_says_that_the_series_has_not_started(ledger, page):
+def odds_of(day, name):
+    [found] = [odds for odds in day["odds"] if odds["name"] == name]
+    return found
+
+
+def candidate(site, name):
+    [found] = [found for found in site["candidates"] if found["name"] == name]
+    return found
+
+
+# --- The days ---
+
+
+def test_before_the_first_run_there_are_no_days_and_the_sources_are_still_listed(site):
+    empty = site()
+
+    assert empty["days"] == [] and empty["candidates"] == [] and empty["poll"] is None
+    assert empty["series"] == {
+        "start": None,
+        "pilot_days": 0,
+        "counted_days": 0,
+        "mean_gap": None,
+    }
+    assert len(empty["sources"]) == len(FEEDS)
+
+
+def test_each_day_holds_every_answer_with_the_latest_day_and_the_favourite_first(ledger, site):
     record_two_days(ledger)
 
-    text = page()
+    latest, first = site()["days"]
 
-    lede = words(text.split('<section id="top">')[1].split("</section>")[0])
-    assert "The series has not started." in lede
-    assert "a pilot, when the jurors read only the news" in lede
-    assert "the latest poll" in lede  # it says what the next run adds
-    rule = lede.split("The rule")[1]
-    assert "poll" not in rule, "the pilot days read only the news"
-    assert text.count("pilot, news only") == 2
-    assert "start of the series" not in text
-    assert 'id="poll"' not in text and 'href="#poll"' not in text
+    assert (latest["date"], first["date"]) == ("2026-12-29", "2026-12-27")
+    assert [odds["name"] for odds in latest["odds"]] == [
+        "Édouard Philippe",
+        "Marine Le Pen",
+        "Other",
+    ]
+    le_pen = odds_of(first, "Marine Le Pen")
+    assert (le_pen["crowd"], le_pen["claude"], le_pen["deepseek"]) == (0.50, 0.44, 0.50)
+    assert le_pen["jury"] == pytest.approx(0.47)
+    assert le_pen["gap"] == pytest.approx(-0.03)
 
 
-def test_the_page_marks_the_first_day_of_the_series_and_the_pilot_before_it(ledger, page):
-    record_two_days(ledger)  # 2026-12-27, 2026-12-29
-    with_records(ledger, "2026-12-29")
+def test_a_day_says_how_far_the_jury_and_the_crowd_moved(ledger, site):
+    record_two_days(ledger)
 
-    text = page()
+    latest, first = site()["days"]
 
-    lede = words(text.split('<section id="top">')[1].split("</section>")[0])
-    assert "The series started on 29 December 2026" in lede
-    assert "Earlier days are a pilot with the news alone, and do not count." in lede
-    assert "the latest poll and the basic facts of the election" in lede.split("The rule")[1]
-    days = {
-        day: part.split("</summary>")[0]
-        for day, part in (
-            (m, text.split(f'<details id="day-{m}"')[1]) for m in ("2026-12-27", "2026-12-29")
-        )
+    # The crowd: Philippe 30% to 50%. The jury's average: 33% to 49%.
+    philippe = odds_of(latest, "Édouard Philippe")
+    assert philippe["crowd_change"] == pytest.approx(0.20)
+    assert philippe["jury_change"] == pytest.approx(0.16)
+    assert {odds["jury_change"] for odds in first["odds"]} == {None}
+
+
+def test_the_alert_line_and_the_mean_gap_are_worked_out_for_each_day(ledger, site):
+    record(
+        ledger,
+        "2026-12-27",
+        crowd_prob=(0.50, 0.30, 0.20),
+        ai_claude=(0.44, 0.35, 0.21),
+        ai_deepseek=(0.44, 0.34, 0.22),
+    )
+
+    built = site()
+
+    assert built["alert_line"] == 0.03
+    [day] = built["days"]
+    assert day["diverging"] == 2
+    assert day["mean_gap"] == pytest.approx(4.0)  # of 6, 4.5 and 1.5 points
+    assert [odds["name"] for odds in day["odds"] if odds["diverges"]] == [
+        "Marine Le Pen",
+        "Édouard Philippe",
+    ]
+
+
+def test_a_day_says_which_sources_fed_it_and_which_are_no_longer_configured(ledger, site):
+    record_two_days(ledger)
+
+    news = site()["days"][1]["news"]
+
+    assert (news["headlines"], news["first"], news["last"]) == (4, "2026-12-20", "2026-12-26")
+    assert news["feeds"] == [
+        {"id": "lacroix", "name": "La Croix", "headlines": 2},
+        {"id": "mediapart", "name": "Mediapart", "headlines": 1},
+        {"id": "franceinfo", "name": None, "headlines": 1},
+    ]
+
+
+def test_a_summary_it_cannot_read_is_kept_as_recorded(ledger, site):
+    record(ledger, "2026-12-27", news="2 election headlines from 1 source", **SAME)
+
+    news = site()["days"][0]["news"]
+
+    assert news["text"] == "2 election headlines from 1 source"
+    assert news["headlines"] is None and news["feeds"] == []
+
+
+# --- The candidates ---
+
+
+def test_the_five_highest_named_candidates_are_the_leaders(ledger, site):
+    names = ("A One", "B Two", "C Three", "D Four", "E Five", "F Six", "Other")
+    chances = (0.05, 0.1, 0.3, 0.15, 0.08, 0.02, 0.3)
+    record(ledger, "2026-12-27", names=names, crowd_prob=chances, ai_claude=chances, ai_deepseek=chances)  # fmt: skip
+
+    found = site()["candidates"]
+
+    assert [(c["name"], c["rank"]) for c in found if c["leader"]] == [
+        ("C Three", 1),
+        ("D Four", 2),
+        ("B Two", 3),
+        ("E Five", 4),
+        ("A One", 5),
+    ]
+    assert [c["name"] for c in found if not c["leader"]] == ["F Six"], "Other is nobody"
+
+
+def test_every_candidate_has_a_readable_address(ledger, site):
+    tracked = json.loads((ROOT / "data/candidates.json").read_text(encoding="utf-8"))["candidates"]
+
+    assert slug("Jean-Luc Mélenchon") == "jean-luc-melenchon"
+    assert slug("Édouard Philippe") == "edouard-philippe"
+    assert len({slug(name) for name in tracked}) == len(tracked)
+
+    record(ledger, "2026-12-27", **SAME)
+    built = site()
+    assert candidate(built, "Marine Le Pen")["slug"] == "marine-le-pen"
+    assert odds_of(built["days"][0], "Marine Le Pen")["slug"] == "marine-le-pen"
+    assert odds_of(built["days"][0], "Other")["slug"] is None
+
+
+def test_a_candidate_who_is_no_longer_recorded_keeps_a_page_without_a_rank(ledger, site):
+    record(ledger, "2026-12-27", **SAME)
+    halves = dict.fromkeys(SAME, (0.5, 0.5))
+    record(ledger, "2026-12-28", names=("Marine Le Pen", "Other"), **halves)
+
+    found = site()["candidates"]
+
+    assert [c["name"] for c in found] == ["Marine Le Pen", "Édouard Philippe"]
+    gone = found[1]
+    assert (gone["rank"], gone["leader"], gone["last_recorded"]) == (None, False, "2026-12-27")
+    assert gone["reading"] is None
+
+
+# --- The jury's reasons ---
+
+
+def test_the_recorded_reasons_stand_with_the_day_and_the_candidate(ledger, site):
+    record_two_days(ledger)
+    explain(ledger, "2026-12-27", "Marine Le Pen")
+    explain(ledger, "2026-12-29", "Édouard Philippe")
+
+    latest, first = site()["days"]
+
+    assert odds_of(latest, "Édouard Philippe")["reasons"] == {
+        "claude": "Claude on Édouard Philippe.",
+        "deepseek": "DeepSeek on Édouard Philippe.",
     }
-    assert "pilot, news only" in days["2026-12-27"]
-    assert "start of the series" not in days["2026-12-27"]
-    assert "start of the series" in days["2026-12-29"]
-    assert "pilot, news only" not in days["2026-12-29"]
+    assert odds_of(latest, "Marine Le Pen")["reasons"] is None
+    assert odds_of(first, "Marine Le Pen")["reasons"]["claude"] == "Claude on Marine Le Pen."
 
 
-def test_the_mean_gap_leaves_out_the_pilot_once_the_series_has_started(ledger, page):
+def test_a_day_record_adds_the_reasons_that_the_notes_leave_out(ledger, site):
+    record_two_days(ledger)
+    explain(ledger, "2026-12-29", "Marine Le Pen")
+    jurors = {
+        name: JurorRecord(model=name, answer=answer(f"{name} says so."))
+        for name in ("claude", "deepseek")
+    }
+    with_records(ledger, "2026-12-29", jurors=jurors)
+
+    day = site()["days"][0]
+
+    assert odds_of(day, "Marine Le Pen")["reasons"]["claude"] == "Claude on Marine Le Pen."
+    assert odds_of(day, "Édouard Philippe")["reasons"] == {
+        "claude": "claude says so.",
+        "deepseek": "deepseek says so.",
+    }
+
+
+def test_an_unusable_reason_in_a_day_record_is_empty_and_a_strange_answer_has_none(ledger, site):
+    record(ledger, "2026-12-29", **SAME)
+    jurors = {
+        "claude": JurorRecord(model="c", answer=answer("x" * 601)),
+        "deepseek": JurorRecord(model="d", answer={"something": "else"}),
+    }
+    with_records(ledger, "2026-12-29", jurors=jurors)
+
+    [day] = site()["days"]
+
+    assert odds_of(day, "Marine Le Pen")["reasons"] == {"claude": "", "deepseek": ""}
+
+
+# --- The poll and the series ---
+
+
+def test_until_a_day_has_a_record_every_day_is_a_pilot(ledger, site):
+    record_two_days(ledger)
+
+    built = site()
+
+    assert built["series"]["start"] is None and built["poll"] is None
+    assert [day["pilot"] for day in built["days"]] == [True, True]
+    assert not any(day["starts_series"] for day in built["days"])
+    assert all(day["record"] is None for day in built["days"])
+
+
+def test_the_series_starts_with_the_first_record_and_leaves_the_pilot_out(ledger, site):
     record_two_days(ledger)  # mean gaps 2.00 and 0.67 points
     with_records(ledger, "2026-12-29")
 
-    note = words(section(page(), "gap"))
+    built = site()
 
-    assert (
-        "Over the 1 day of the series, without the pilot, and all candidates, "
-        "the mean gap is 0.67 points" in note
-    )
+    assert built["series"]["start"] == "2026-12-29"
+    assert (built["series"]["pilot_days"], built["series"]["counted_days"]) == (1, 1)
+    assert built["series"]["mean_gap"] == pytest.approx(2 / 3)
+    assert [(day["pilot"], day["starts_series"]) for day in built["days"]] == [
+        (False, True),
+        (True, False),
+    ]
 
 
-def test_the_poll_the_jurors_read_is_shown_with_pollster_sponsor_dates_and_notice(ledger, page):
+def test_the_poll_has_its_pollster_sponsor_dates_and_notice(ledger, site):
     record_two_days(ledger)
     with_records(ledger, "2026-12-29")
 
-    text = page()
+    poll = site()["poll"]
 
-    poll = words(section(text, "poll"))
-    assert "On 29 December 2026 both jurors read this poll together with the news." in poll
-    assert "It is one poll, not an average, and it was 9 days old." in poll
-    assert (
-        "Toluna Harris Interactive for M6, RTL et L'Express, fieldwork 15-17 décembre 2026" in poll
-    )
-    assert "2 059 inscrits, dated 20 December 2026 (notice)" in poll
-    assert "Marine Le Pen 31%" in poll and "Jean-Luc Mélenchon 19%" in poll
-    assert (
-        "M. Le Pen 50% against D. Lisnard 50% (Toluna Harris Interactive, dated 20 December 2026"
-        in poll
-    )
-    assert "Source: Repère 2027, on data.gouv.fr, under the Licence Ouverte 2.0." in poll
-    assert "Candidacies checked on 25 December 2026." in poll
-    assert "margins of error" in poll and "Commission des sondages" in poll
-    assert "A poll is a snapshot, not a forecast." in poll
-    assert 'href="https://www.commission-des-sondages.fr/files/notices/2026/decembre/10442' in text
-    assert '<a href="#poll">The poll</a>' in text
+    assert (poll["read_on"], poll["published"], poll["age"]) == ("2026-12-29", "2026-12-20", 9)
+    assert poll["pollster"] == "Toluna Harris Interactive"
+    assert poll["sponsor"] == "M6, RTL et L'Express"
+    assert poll["fieldwork"] == "15-17 décembre 2026" and poll["sample"] == "2 059 inscrits"
+    assert poll["link"].startswith("https://www.commission-des-sondages.fr/files/notices/2026/")
+    assert poll["scores"][0] == {"name": "Marine Le Pen", "percent": 31}
+    duel = poll["duels"][0]
+    assert (duel["a"]["name"], duel["b"]["name"], duel["age"]) == ("M. Le Pen", "D. Lisnard", 9)
+    assert poll["source"] == "Repère 2027, on data.gouv.fr, under the Licence Ouverte 2.0"
+    assert poll["candidacies_checked"] == "2026-12-25"
+    assert poll["also_read"] == ["who is running", "the calendar of the election"]
 
 
-def test_a_day_names_its_poll_prompt_and_models_and_links_its_record(ledger, page):
-    record_two_days(ledger)
-    with_records(ledger, "2026-12-29")
+def test_the_poll_lists_only_what_the_jurors_really_read(ledger, site):
+    record(ledger, "2026-12-29", **SAME)
+    evidence = day_record(datetime.date(2026, 12, 29)).evidence
+    bare = replace(evidence, candidacies=(), events=(), duels=())
+    with_records(ledger, "2026-12-29", evidence=bare)
 
-    day = words(page().split('<details id="day-2026-12-29"')[1].split("</details>")[0])
+    poll = site()["poll"]
 
-    assert "Poll: Toluna Harris Interactive for M6, RTL et L'Express, dated 20 December 2026" in day
-    assert "Prompt version 2. Models: claude claude-opus-5-6." in day
-    assert "The whole day record lists the 1 headline links and each juror’s full answer." in day
+    assert poll["also_read"] == [] and poll["duels"] == []
 
 
-def test_feeds_that_failed_are_listed_with_the_day(ledger, page):
+def test_a_day_names_its_poll_prompt_models_and_failed_feeds_and_links_its_record(ledger, site):
     record_two_days(ledger)
     failed = [FailedFeed("melenchon2027", "HTTP Error 403: Forbidden")]
     with_records(ledger, "2026-12-29", failed_feeds=failed)
 
-    day = words(page().split('<details id="day-2026-12-29"')[1].split("</details>")[0])
+    kept = site()["days"][0]["record"]
 
-    assert "Feeds that failed that day: melenchon2027: HTTP Error 403: Forbidden" in day
+    assert kept["link"].endswith("/blob/main/data/days/2026-12-29.json")
+    assert (kept["pollster"], kept["poll_age"]) == ("Toluna Harris Interactive", 9)
+    assert (kept["prompt_version"], kept["headlines"]) == ("2", 1)
+    assert kept["models"] == [{"juror": "claude", "model": "claude-opus-5-6", "build": ""}]
+    assert kept["failed_feeds"] == [
+        {"feed": "melenchon2027", "error": "HTTP Error 403: Forbidden"}
+    ]
 
 
-def test_a_pilot_day_says_it_has_no_poll_and_no_record(ledger, page):
+# --- What the evidence says about the crowd's odds ---
+
+
+def test_a_leader_is_read_only_from_the_poll_the_facts_and_the_headlines(ledger, site):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29")
+
+    reading = candidate(site(), "Marine Le Pen")["reading"]
+
+    facts = " ".join(reading["facts"])
+    assert "Toluna Harris Interactive’s poll, dated 20 December 2026, has Marine Le Pen at 31%" in facts  # fmt: skip
+    assert "in place 1" in facts
+    assert "In a run-off poll dated 20 December 2026 (Toluna Harris Interactive), Marine Le Pen has 50% against D. Lisnard with 50%" in facts  # fmt: skip
+    assert "says Marine Le Pen has declared a candidacy for Rassemblement national" in facts
+    assert "The one headline of the day is kept as a link only" in facts
+    assert "The poll points the same way" in reading["summary"]
+    assert "the full reason is uncertain" in reading["summary"]
+
+
+def test_a_leader_the_poll_does_not_explain_is_said_to_be_uncertain(ledger, site):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29")
+
+    reading = candidate(site(), "Édouard Philippe")["reading"]
+
+    assert "in place 5" in " ".join(reading["facts"])
+    assert reading["summary"].startswith("The evidence held here does not explain this price.")
+
+
+def test_below_the_leaders_a_low_price_is_not_called_unexplained(ledger, site):
+    names = ("A One", "B Two", "C Three", "D Four", "E Five", "Édouard Philippe")
+    chances = (0.3, 0.2, 0.2, 0.15, 0.1, 0.05)
+    record(ledger, "2026-12-29", names=names, crowd_prob=chances, ai_claude=chances, ai_deepseek=chances)  # fmt: skip
+    with_records(ledger, "2026-12-29")
+
+    reading = candidate(site(), "Édouard Philippe")["reading"]
+
+    assert "does not explain" not in reading["summary"]
+    assert "the reason is uncertain" in reading["summary"]
+    assert reading["facts"]
+
+
+def test_without_a_day_record_no_reason_is_invented(ledger, site):
     record_two_days(ledger)
 
-    day = words(page().split('<details id="day-2026-12-27"')[1].split("</details>")[0])
+    reading = candidate(site(), "Marine Le Pen")["reading"]
 
-    assert "Pilot day: the jurors read only the news, so no poll and no day record." in day
-
-
-def test_text_from_a_day_record_cannot_add_markup(ledger, page):
-    record_two_days(ledger)
-    base = day_record(datetime.date(2026, 12, 29))
-    poll = base.evidence.poll
-    loud = base.model_copy(
-        update={
-            "evidence": base.evidence.__class__(
-                **{
-                    **vars(base.evidence),
-                    "poll": poll.__class__(
-                        **{**vars(poll), "pollster": "<script>alert(1)</script>"}
-                    ),
-                }
-            )
-        }
-    )
-    write_record(records_beside(ledger), loud)
-
-    text = page()
-
-    assert "<script" not in text
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in text
+    assert reading["facts"] == []
+    assert "The reason is unknown" in reading["summary"]
 
 
-def test_a_damaged_day_record_builds_no_page(tmp_path, ledger):
-    record_two_days(ledger)
-    folder = records_beside(ledger)
-    folder.mkdir()
-    (folder / "2026-12-29.json").write_text("{}", encoding="utf-8")
-
-    with pytest.raises(SystemExit, match="not built.*2026-12-29.json"):
-        main(tmp_path / "site", ledger)
-
-    assert not (tmp_path / "site").exists()
-
-
-def test_a_series_with_no_pilot_before_it_does_not_mention_one(ledger, page):
-    record(ledger, "2026-12-29", **SAME)
-    with_records(ledger, "2026-12-29")
-
-    lede = words(page().split('<section id="top">')[1].split("</section>")[0])
-
-    assert "The series started on 29 December 2026" in lede
-    assert "pilot" not in lede
-
-
-def test_the_page_lists_only_what_the_jurors_really_read(ledger, page):
-    record(ledger, "2026-12-29", **SAME)
-    evidence = day_record(datetime.date(2026, 12, 29)).evidence
-    bare = evidence.__class__(**{**vars(evidence), "candidacies": (), "events": (), "duels": ()})
-    with_records(ledger, "2026-12-29", evidence=bare)
-
-    poll = words(section(page(), "poll"))
-
-    assert "The jurors read the poll; nothing else is added to the news." in poll
-    assert "Run-off polls" not in poll
-
-
-# --- The three favourites ---
-
-
-def record_favourites(ledger, day="2026-12-29"):
-    """Le Pen, Philippe and Other; Philippe leads the crowd, and is sixth in the recorded poll."""
-    record(
-        ledger,
-        day,
-        crowd_prob=(0.30, 0.50, 0.20),
-        ai_claude=(0.30, 0.49, 0.21),
-        ai_deepseek=(0.30, 0.49, 0.21),
-    )
-
-
-def test_the_page_opens_its_sections_with_the_three_favourites_of_the_crowd(ledger, page):
-    record_favourites(ledger)
-    with_records(ledger, "2026-12-29")
-
-    text = page()
-
-    assert text.index('<section id="top"') < text.index('<section id="favourites"')
-    assert text.index('<section id="favourites"') < text.index('<section id="today"')
-    assert '<a href="#favourites">The favourites</a>' in text
-    cards = words(section(text, "favourites"))
-    assert cards.index("1. Édouard Philippe 50.0% crowd") < cards.index("2. Marine Le Pen 30.0%")
-    assert "Other" not in cards, "only a named candidate can be a favourite"
-    assert cards.count("crowd") >= 2
-
-
-def test_a_favourite_is_explained_only_from_the_poll_the_facts_and_the_headlines(ledger, page):
-    record_favourites(ledger)
-    with_records(ledger, "2026-12-29")
-
-    cards = words(section(page(), "favourites"))
-
-    assert "Toluna Harris Interactive’s poll, dated 20 December 2026, has Marine Le Pen at 31%" in cards
-    assert "in place 1" in cards
-    assert "In a run-off poll dated 20 December 2026 (Toluna Harris Interactive), Marine Le Pen" in cards
-    assert "has 50% against D. Lisnard with 50%" in cards
-    assert "says Marine Le Pen has declared a candidacy for Rassemblement national" in cards
-    assert "The 1 headlines of the day are kept as links only" in cards
-    assert "cannot say what the news said" in cards
-
-
-def test_the_poll_pointing_the_same_way_still_leaves_the_reason_uncertain(ledger, page):
-    record_favourites(ledger)
-    with_records(ledger, "2026-12-29")
-
-    cards = words(section(page(), "favourites"))
-    le_pen = cards.split("2. Marine Le Pen")[1]
-
-    assert "The poll points the same way" in le_pen
-    assert "the full reason is uncertain" in le_pen
-
-
-def test_a_favourite_the_evidence_does_not_explain_is_said_to_be_uncertain(ledger, page):
-    record(
-        ledger,
-        "2026-12-29",
-        crowd_prob=(0.05, 0.60, 0.35),
-        ai_claude=(0.30, 0.49, 0.21),
-        ai_deepseek=(0.30, 0.49, 0.21),
-    )
-    with_records(ledger, "2026-12-29")
-
-    cards = words(section(page(), "favourites"))
-    philippe = cards.split("1. Édouard Philippe")[1].split("2.")[0]
-
-    assert "in place 5" in philippe
-    assert "The evidence held here does not explain this price. The reason is uncertain" in philippe
-
-
-def test_without_a_day_record_the_page_invents_no_reason(ledger, page):
-    record_favourites(ledger)
-
-    cards = words(section(page(), "favourites"))
-
-    assert "No poll or election facts are recorded for this day" in cards
-    assert "The reason is unknown" in cards
-    assert "<li>" not in section(page(), "favourites")
-
-
-def test_text_from_the_evidence_cannot_add_markup_to_a_favourite(ledger, page):
-    from dataclasses import replace
-
-    record_favourites(ledger)
-    base = day_record(datetime.date(2026, 12, 29))
-    evidence = replace(base.evidence, source="<script>alert(1)</script>")
-    write_record(records_beside(ledger), base.model_copy(update={"evidence": evidence}))
-
-    text = section(page(), "favourites")
-
-    assert "<script>" not in text and "&lt;script&gt;" in text
-
-
-def test_no_day_means_no_favourites(page):
-    assert 'id="favourites"' not in page()
-
-
-def test_only_the_dashboard_knows_the_favourites():
-    """The jurors' briefing, prompt and answers never read what the page says of the odds."""
+def test_the_jury_knows_nothing_of_the_site():
+    """The jurors' briefing, prompt and answers never read what the site says of the odds."""
     for path in (ROOT / "src" / "jury").glob("*.py"):
-        assert "dashboard" not in path.read_text(encoding="utf-8"), path.name
+        text = path.read_text(encoding="utf-8")
+        assert "dashboard" not in text and "site.json" not in text, path.name
+
+
+# --- The sources ---
+
+
+def test_it_lists_every_news_source_with_its_name_and_links(site):
+    sources = site()["sources"]
+
+    assert len(FEEDS) == 46
+    assert [(source["id"], source["feed"]) for source in sources] == [
+        (feed.name, feed.url) for feed in FEEDS
+    ]
+    [la_croix] = [source for source in sources if source["id"] == "lacroix"]
+    assert la_croix["name"] == "La Croix" and la_croix["site"].startswith("https://")
+
+
+def test_the_source_list_is_the_one_the_fetcher_reads():
+    sources = spec_sources(SPEC.read_text(encoding="utf-8"))
+
+    assert [source.id for source in sources] == [feed.name for feed in FEEDS]
+    assert [source.feed for source in sources] == [feed.url for feed in FEEDS]
+
+
+# --- The file ---
+
+
+def test_running_it_twice_changes_nothing(tmp_path, ledger, site):
+    record_two_days(ledger)
+    before = ledger.read_bytes()
+    site()
+    first = (tmp_path / "site.json").read_bytes()
+
+    site()
+
+    assert (tmp_path / "site.json").read_bytes() == first
+    assert ledger.read_bytes() == before
+
+
+@pytest.mark.parametrize("damaged", ["predictions.csv", "jury_notes.csv", "days/2026-12-29.json"])
+def test_damaged_data_writes_nothing(tmp_path, ledger, damaged):
+    record_two_days(ledger)
+    path = tmp_path / damaged
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("not,the,header\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match=f"not built.*{path.name}"):
+        main(tmp_path / "site.json", ledger)
+
+    assert not (tmp_path / "site.json").exists()
+
+
+def test_the_repository_ledger_builds(tmp_path):
+    main(tmp_path / "site.json", ROOT / "data/predictions.csv")
+
+    assert json.loads((tmp_path / "site.json").read_text(encoding="utf-8"))["days"]
+
+
+def test_the_readme_title_names_the_election_and_links_the_dashboard():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert readme.startswith("# CrowdPulse: 2027 French Presidential Election\n")
+    assert re.search(r"\[[^\]]*dashboard[^\]]*\]\(https://[^)]+\)", readme, re.IGNORECASE)

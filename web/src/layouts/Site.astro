@@ -1,0 +1,92 @@
+---
+import "@/styles/global.css";
+import typeface from "@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2?url";
+import { site, to } from "@/lib/site";
+
+interface Props {
+  title: string;
+  description: string;
+  tab?: "Odds" | "Candidates" | "Polls" | "Scoreboard" | "Method";
+  tone?: "blue" | "white";
+}
+
+const { title, description, tab, tone = "white" } = Astro.props;
+const tabs = [
+  ["Odds", "/"],
+  ["Candidates", "/candidates/"],
+  ["Polls", "/polls/"],
+  ["Scoreboard", "/scoreboard/"],
+  ["Method", "/method/"],
+] as const;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | CrowdPulse</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={tone === "blue" ? "#000091" : "#ffffff"} />
+    {/* Asked for at once, so that the large headings do not jump when it arrives. */}
+    <link rel="preload" as="font" type="font/woff2" href={typeface} crossorigin />
+    <link rel="icon" type="image/svg+xml" href={to("/favicon.svg")} />
+  </head>
+  <body>
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:bg-white focus:px-4 focus:py-2 focus:text-blue"
+    >
+      Skip to the content
+    </a>
+    <header
+      class:list={[
+        "gutter flex flex-wrap items-baseline justify-between gap-x-10 gap-y-2 pt-5 pb-2",
+        tone === "blue" ? "bg-blue text-white" : "text-blue",
+      ]}
+    >
+      <a href={to("/")} class="text-2xl font-black tracking-tight">CrowdPulse</a>
+      <nav aria-label="Main" class="-mx-1.5 flex flex-wrap text-base font-bold sm:-mx-3 sm:text-lg">
+        {
+          tabs.map(([name, path]) => (
+            <a
+              href={to(path)}
+              aria-current={name === tab ? "page" : undefined}
+              class="border-b-4 border-transparent px-1.5 py-1.5 hover:border-current/40 aria-[current]:border-current sm:px-3"
+            >
+              {name}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+    <main id="main" tabindex="-1" class="outline-none">
+      <slot />
+    </main>
+    <footer class="gutter bg-blue py-12 text-white md:py-16">
+      <div class="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <p class="type-title font-black">CrowdPulse</p>
+        <div class="grid gap-8 sm:grid-cols-2">
+          <ul class="type-lead font-medium">
+            {
+              tabs.map(([name, path]) => (
+                <li>
+                  <a href={to(path)} class="inline-block py-1 hover:underline hover:underline-offset-4">
+                    {name}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+          <div class="max-w-[46ch] space-y-4">
+            <p>
+              A test of a prediction market against AI models on the 2027 French presidential
+              election. It is not an official site, and nothing on it is betting or voting advice.
+            </p>
+            <p><a href={site.repository} class="text-link">Code and data on GitHub</a></p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

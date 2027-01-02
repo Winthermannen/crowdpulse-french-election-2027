@@ -1,0 +1,27 @@
+---
+import { CandidatePage } from "@/components/pages/candidate-page";
+import Site from "@/layouts/Site.astro";
+import { site, type Candidate } from "@/lib/site";
+
+export function getStaticPaths() {
+  return site.candidates.map((candidate) => ({
+    params: { slug: candidate.slug },
+    props: { candidate },
+  }));
+}
+
+interface Props {
+  candidate: Candidate;
+}
+
+const { candidate } = Astro.props;
+---
+
+<Site
+  title={candidate.name}
+  description={`Why the AI jury gives ${candidate.name} its odds in the 2027 French presidential election, beside the crowd’s.`}
+  tab="Candidates"
+  tone="blue"
+>
+  <CandidatePage candidate={candidate} />
+</Site>
