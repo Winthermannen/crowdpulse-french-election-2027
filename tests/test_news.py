@@ -716,3 +716,11 @@ def test_a_campaign_feed_gives_its_one_place_to_the_item_that_names_a_candidate(
     older = item("Lisnard répond à ses détracteurs", date="Sun, 20 Dec 2026 08:00:00 GMT")
 
     assert named(from_one("upr", *minor, older)) == ["Lisnard répond à ses détracteurs"]
+
+
+def test_the_feeds_marked_as_parties_or_campaigns_are_those_of_the_specs_section():
+    spec = (Path(__file__).parent.parent / "SPEC.md").read_text()
+    section = spec.split("| **Parties and campaigns** | | | |\n")[1].split("| **Polling")[0]
+    listed = re.findall(r"^\| `(\w+)`:", section, flags=re.MULTILINE)
+
+    assert [feed.name for feed in FEEDS if feed.campaign] == listed

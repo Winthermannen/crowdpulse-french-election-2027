@@ -124,6 +124,13 @@ def links(evidence: Evidence) -> list[str]:
     return [link for link in found if link]
 
 
+def could_anchor_panel_poll(poll: PanelPoll) -> bool:
+    """Say whether a panel poll's wording or link could show a juror betting odds or a forecast."""
+    return any(could_anchor_text(text, "") for text in panel_texts(poll)) or (
+        bool(poll.link) and could_anchor_text("", poll.link)
+    )
+
+
 def could_anchor(evidence: Evidence) -> bool:
     """Say whether any of it could show a juror betting odds or another juror's forecast."""
     return any(could_anchor_text(text, "") for text in texts(evidence)) or any(

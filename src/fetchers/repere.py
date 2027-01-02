@@ -19,7 +19,7 @@ from fetchers.evidence import (
     Poll,
     Score,
     could_anchor,
-    panel_texts,
+    could_anchor_panel_poll,
 )
 from fetchers.http import get_bytes
 from fetchers.news import could_anchor_text
@@ -223,16 +223,10 @@ def _panel_poll(row: dict, today: date) -> PanelPoll | None:
         logger.warning("leaving out the panel poll %s: %s", label, error)
         return None
     # Only what was read is looked at, not the raw text: "Tondelier 2 contre 1" is a score.
-    if poll and _could_anchor(poll):
+    if poll and could_anchor_panel_poll(poll):
         logger.warning("leaving out the panel poll %s: it could anchor a juror", label)
         return None
     return poll
-
-
-def _could_anchor(poll: PanelPoll) -> bool:
-    return any(could_anchor_text(text, "") for text in panel_texts(poll)) or (
-        bool(poll.link) and could_anchor_text("", poll.link)
-    )
 
 
 def _read_panel_poll(row: dict, today: date) -> PanelPoll | None:

@@ -544,6 +544,17 @@ def test_the_rule_names_what_the_jurors_of_prompt_version_3_read(ledger, page):
     assert "the latest poll and the basic facts" not in rule
 
 
+def test_the_poll_section_says_what_else_the_jurors_of_version_3_read(ledger, page):
+    record_two_days(ledger)
+    with_records(ledger, "2026-12-29", attention=Attention())
+
+    poll = words(page().split('<section id="poll">')[1].split("</section>")[0])
+
+    assert "They also read the latest poll of each pollster, which this page does not list" in poll
+    assert "nothing else is added to the news" not in poll
+    assert "the latest poll of each pollster and whose Wikipedia page" in poll
+
+
 def test_the_page_marks_the_first_day_of_the_series_and_the_pilot_before_it(ledger, page):
     record_two_days(ledger)  # 2026-12-27, 2026-12-29
     with_records(ledger, "2026-12-29")

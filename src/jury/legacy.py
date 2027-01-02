@@ -1,8 +1,9 @@
-"""The prompt of version 2, kept for `switch_test`, which asks the jurors the old and the new one.
+"""The prompt of version 2, kept for `switch_test` (SPEC.md, "Switch test").
 
-Nothing else uses it: the daily run asks only the current prompt. Its wording is as released on
-2026-12-31 (SHA-256 of `PROMPT_V2` 8c2d527f...), and a test pins it. Version 2 had no panel and no
-public attention, and the headlines came last.
+Nothing else uses it: the daily run asks only the current prompt. The text is copied and not
+shared with `PROMPT` on purpose, so that a later edit of the current prompt can never change it.
+Its wording is as released on 2026-12-31 (SHA-256 of `PROMPT_V2` 8c2d527f...), and a test pins it.
+Version 2 had no panel and no public attention, and the headlines came last.
 """
 
 from collections.abc import Sequence

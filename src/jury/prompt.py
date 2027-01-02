@@ -108,6 +108,7 @@ def build_prompt(candidates: Sequence[str], briefing: Briefing) -> str:
 
 
 def check_briefing(candidates: Sequence[str], briefing: Briefing) -> None:
+    """Raise `LeakError` if the briefing could anchor a juror or attention names a stranger."""
     if leaks := [h.link for h in briefing.headlines if headline_could_anchor(h)]:
         raise LeakError(f"these headlines mention betting or a juror: {', '.join(leaks)}")
     if could_anchor(briefing.evidence):

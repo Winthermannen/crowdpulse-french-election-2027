@@ -1,4 +1,4 @@
-"""Fixed example briefings, which `template_hash` renders to identify the prompt's wording.
+"""Fixed example briefings (SPEC.md, "The prompt"), which `template_hash` renders to identify the prompt's wording.
 
 Every branch of the prompt's wording is in one of them: a poll with and without its optional
 parts, each kind of fact, a panel poll with and without run-offs and a sponsor, public attention
